@@ -1,0 +1,12 @@
+{
+  "appId": "com.astrosoftwaremoon.astrodeck",
+  "appName": "AstroDeck",
+  "webDir": "dist",
+  "backgroundColor": "#000000",
+  "android": {
+    "backgroundColor": "#000000",
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "server": { "androidScheme": "https" }
+}

@@ -1,0 +1,18 @@
+# Señalización + TURN propios. Arranca con:  docker compose up -d
+services:
+  signal:
+    build: .
+    restart: unless-stopped
+    ports: ["9000:9000"]
+    environment:
+      PORT: "9000"
+  # TURN opcional para redes muy restrictivas (cambia usuario/clave y la IP pública).
+  turn:
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    network_mode: host
+    command: >
+      -n --log-file=stdout --lt-cred-mech --fingerprint
+      --realm=astrodeck --user=astro:cambia-esta-clave
+      --listening-port=3478 --min-port=49160 --max-port=49200
+      --external-ip=TU_IP_PUBLICA

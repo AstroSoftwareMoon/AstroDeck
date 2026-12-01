@@ -1,0 +1,66 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>AstroDesk Demo</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;height:100%;overflow:hidden;font:14px/1.4 -apple-system,"Segoe UI",Inter,Roboto,sans-serif;color:#f5f5f7}
+  body{background:radial-gradient(70% 90% at 75% 20%,#3b0a63 0%,transparent 60%),radial-gradient(60% 80% at 10% 90%,#0a2a63 0%,transparent 60%),linear-gradient(160deg,#07070c,#120a1f 60%,#05050a)}
+  .stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff8,transparent),radial-gradient(1px 1px at 60% 15%,#fff9,transparent),radial-gradient(1.5px 1.5px at 85% 60%,#fffa,transparent),radial-gradient(1px 1px at 35% 75%,#fff7,transparent),radial-gradient(1px 1px at 72% 82%,#fff8,transparent),radial-gradient(1px 1px at 12% 55%,#fff6,transparent)}
+  .moon{position:absolute;right:9%;top:10%;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd9f2,#ff6ad5 45%,#7a00ff 100%);box-shadow:0 0 120px #ff0a9c88;-webkit-mask:radial-gradient(circle at 70% 30%,transparent 42%,#000 43%)}
+  .bar{position:absolute;top:0;left:0;right:0;height:30px;background:#0008;backdrop-filter:blur(20px);display:flex;align-items:center;gap:18px;padding:0 16px;font-weight:600;font-size:13px}
+  .bar .r{margin-left:auto;opacity:.8}
+  .win{position:absolute;border-radius:14px;background:#1c1c1ef2;border:1px solid #ffffff1a;box-shadow:0 30px 80px #000a;overflow:hidden}
+  .tb{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#2a2a2d;font-weight:600;font-size:12.5px;color:#bbb}
+  .tb i{width:12px;height:12px;border-radius:50%;display:inline-block}
+  .code{padding:14px 16px;font:13px/1.7 "JetBrains Mono",Consolas,monospace;color:#d6d6dc}
+  .k{color:#ff6ad5}.s{color:#7fe0c8}.c{color:#6e6e73}.f{color:#b7a6ff}
+  .player{display:flex;gap:16px;padding:16px;align-items:center}
+  .art{width:110px;height:110px;border-radius:14px;background:linear-gradient(135deg,#6a00ff,#ff0a9c);box-shadow:0 10px 30px #ff0a9c55;position:relative}
+  .art:after{content:"";position:absolute;inset:28px;border-radius:50%;background:#0003}
+  .prog{height:4px;background:#ffffff22;border-radius:4px;margin:12px 0}.prog b{display:block;height:100%;width:42%;background:#fff;border-radius:4px}
+  .files{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:18px}
+  .file{text-align:center;font-size:12px;color:#ccc}.file div{width:54px;height:44px;margin:0 auto 6px;border-radius:8px;background:linear-gradient(180deg,#5aa2ff,#2f6fd6)}
+  .file.d div{background:linear-gradient(180deg,#ff7ab8,#c400f0)} .file.g div{background:linear-gradient(180deg,#7fe0c8,#00a37a)}
+  .dock{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:12px;padding:10px 14px;border-radius:22px;background:#ffffff14;backdrop-filter:blur(30px);border:1px solid #ffffff22}
+  .dock span{width:48px;height:48px;border-radius:13px;display:block}
+  .chart{display:flex;align-items:flex-end;gap:8px;height:90px;padding:0 16px 16px}.chart b{flex:1;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#ff0a9c,#6a00ff)}
+</style></head>
+<body>
+<div class="stars"></div><div class="moon"></div>
+<div class="bar"><span>◐ AstroOS</span><span>Archivo</span><span>Editar</span><span>Ver</span><span class="r" id="clock">10:24</span></div>
+
+<div class="win" style="left:5%;top:11%;width:46%;height:47%">
+  <div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>&nbsp; proyecto/main.js</div>
+  <div class="code">
+<span class="c">// Informe trimestral</span><br>
+<span class="k">import</span> { cargar } <span class="k">from</span> <span class="s">'./datos.js'</span>;<br><br>
+<span class="k">export async function</span> <span class="f">resumen</span>(año) {<br>
+&nbsp;&nbsp;<span class="k">const</span> ventas = <span class="k">await</span> <span class="f">cargar</span>(<span class="s">`ventas-${'{'}año{'}'}`</span>);<br>
+&nbsp;&nbsp;<span class="k">const</span> total = ventas.<span class="f">reduce</span>((a, v) =&gt; a + v.importe, <span class="s">0</span>);<br>
+&nbsp;&nbsp;<span class="k">return</span> { total, media: total / ventas.length };<br>
+}<br><br>
+<span class="f">resumen</span>(<span class="s">2026</span>).<span class="f">then</span>(console.log);
+  </div>
+</div>
+
+<div class="win" style="left:55%;top:52%;width:38%;height:30%">
+  <div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>&nbsp; Música</div>
+  <div class="player"><div class="art"></div><div style="flex:1"><b style="font-size:17px">Órbita nocturna</b><div style="color:#aaa">Luna Nueva</div><div class="prog"><b></b></div><div style="display:flex;justify-content:space-between;color:#888;font-size:12px"><span>1:42</span><span>-2:31</span></div></div></div>
+</div>
+
+<div class="win" style="left:9%;top:62%;width:40%;height:25%">
+  <div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>&nbsp; Documentos</div>
+  <div class="files"><div class="file"><div></div>Facturas</div><div class="file d"><div></div>Diseño.fig</div><div class="file g"><div></div>Hoja.xlsx</div><div class="file"><div></div>Fotos</div></div>
+</div>
+
+<div class="win" style="left:55%;top:16%;width:26%;height:30%">
+  <div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>&nbsp; Ventas</div>
+  <div style="padding:12px 16px 6px;font-size:26px;font-weight:800">48.230 €</div>
+  <div class="chart"><b style="height:40%"></b><b style="height:65%"></b><b style="height:50%"></b><b style="height:85%"></b><b style="height:70%"></b><b style="height:100%"></b></div>
+</div>
+
+<div class="dock">
+  <span style="background:linear-gradient(135deg,#6a00ff,#ff0a9c)"></span><span style="background:linear-gradient(135deg,#0057ff,#00e0a4)"></span>
+  <span style="background:linear-gradient(135deg,#ff2d55,#ffb020)"></span><span style="background:linear-gradient(135deg,#3a3a3c,#8e8e93)"></span>
+  <span style="background:linear-gradient(135deg,#00b2ff,#7b5cff)"></span>
+</div>
+<script>setInterval(()=>{const d=new Date();document.getElementById('clock').textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})},500)</script>
+</body></html>

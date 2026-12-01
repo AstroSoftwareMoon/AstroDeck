@@ -1,0 +1,11 @@
+{
+  "name": "astrodeck-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor de señalización autoalojable para AstroDeck. Solo pone en contacto a los equipos: nunca ve pantallas ni archivos.",
+  "type": "module",
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "peer": "^1.0.2" },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,8 @@
+name: 💡 Idea
+description: Propón una función
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: ¿Qué te gustaría que hiciera AstroDeck? }
+    validations: { required: true }

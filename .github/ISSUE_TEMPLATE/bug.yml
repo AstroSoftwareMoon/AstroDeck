@@ -1,0 +1,12 @@
+name: 🐞 Algo no funciona
+description: Informa de un fallo
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: ¿Qué ha pasado?, description: Pasos para reproducirlo y qué esperabas }
+    validations: { required: true }
+  - type: input
+    id: platform
+    attributes: { label: Sistemas, placeholder: "Windows 11 → Android 14 (versión 1.0.0)" }
+    validations: { required: true }

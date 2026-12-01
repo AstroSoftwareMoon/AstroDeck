@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AstroDeck</string>
+    <string name="title_activity_main">AstroDeck</string>
+    <string name="package_name">com.astrosoftwaremoon.astrodeck</string>
+    <string name="custom_url_scheme">com.astrosoftwaremoon.astrodeck</string>
+</resources>

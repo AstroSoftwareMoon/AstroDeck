@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AstroDeck · Escritorio remoto P2P, cifrado y sin cuentas</title>
+<meta name="description" content="AstroDeck es un escritorio remoto libre: conecta con tu PC desde otro ordenador, el móvil o el navegador. P2P, cifrado de extremo a extremo, sin cuentas y sin rastreo.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="AstroDeck · Tu escritorio, desde cualquier lugar">
+<meta property="og:description" content="Escritorio remoto P2P cifrado de extremo a extremo. Windows, macOS, Linux, Android y web. Libre y sin cuentas.">
+<meta property="og:image" content="https://astrosoftwaremoon.github.io/AstroDeck/media/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root{--a1:#6A00FF;--a2:#C400F0;--a3:#FF0A9C;--grad:linear-gradient(135deg,var(--a1),var(--a2) 48%,var(--a3));--s:#1c1c1e;--s2:#232325;--line:#ffffff17;--t2:#a1a1a6;color-scheme:dark}
+  *{box-sizing:border-box}html{scroll-behavior:smooth}
+  body{margin:0;background:#000;color:#f5f5f7;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}img{max-width:100%;display:block}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  nav{position:sticky;top:12px;z-index:10;margin:12px auto 0;max-width:1180px;padding:0 16px}
+  .navin{display:flex;align-items:center;gap:20px;padding:10px 10px 10px 18px;border-radius:999px;background:#1e1e21a6;backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);border:1px solid #ffffff22;box-shadow:inset 0 1px 0 #ffffff22,0 16px 40px #0007}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}.brand img{width:32px;height:32px}
+  .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .navin .links{display:flex;gap:22px;margin-left:auto;color:var(--t2);font-weight:600;font-size:15px}.navin .links a:hover{color:#fff}
+  .btn{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 24px;border-radius:999px;font-weight:700;border:0;cursor:pointer;font-size:16px;transition:transform .15s,filter .15s}
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.1)}
+  .primary{background:var(--grad);color:#fff;box-shadow:0 10px 30px #ff0a9c55}.ghost{background:var(--s2);border:1px solid var(--line);color:#fff}
+  header.hero{position:relative;padding:90px 0 40px;text-align:center}
+  header.hero:before{content:"";position:absolute;inset:-200px 0 auto;height:900px;background:radial-gradient(40% 50% at 30% 30%,#6a00ff40,transparent 70%),radial-gradient(40% 50% at 70% 40%,#ff0a9c33,transparent 70%);pointer-events:none}
+  .hero .logo{width:120px;height:120px;margin:0 auto 24px;filter:drop-shadow(0 0 40px #ff0a9c88);animation:rise 1s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes rise{from{opacity:0;transform:scale(.7) rotate(-20deg)}}
+  h1{font-size:clamp(44px,8vw,92px);line-height:1;letter-spacing:-.04em;margin:0 0 18px;font-weight:800}
+  .lead{font-size:clamp(18px,2.4vw,23px);color:var(--t2);max-width:760px;margin:0 auto 34px}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .small{font-size:14px;color:#6e6e73;margin-top:14px}
+  .shot{position:relative;margin:60px auto 0;max-width:1100px;border-radius:22px;overflow:hidden;box-shadow:0 40px 120px #000,0 0 0 1px #ffffff1f}
+  .shot:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 0 #ffffff26;pointer-events:none}
+  section{padding:90px 0}
+  h2{font-size:clamp(32px,4.5vw,52px);letter-spacing:-.03em;line-height:1.05;margin:0 0 14px;font-weight:800}
+  .sub{color:var(--t2);font-size:19px;max-width:700px;margin:0 0 40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+  .card{background:var(--s);border:1px solid var(--line);border-radius:24px;padding:26px}
+  .card .ic{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,#6a00ff40,#ff0a9c38);color:var(--a3);margin-bottom:14px;font-size:24px}
+  .card b{display:block;font-size:18px;margin-bottom:6px}.card p{margin:0;color:var(--t2);font-size:15.5px}
+  .gallery{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+  .gallery img{border-radius:18px;border:1px solid var(--line)}
+  .phones{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:16px}.phones img{width:220px;border-radius:28px;border:1px solid #ffffff24;box-shadow:0 30px 60px #000a}
+  .dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .dl a{display:flex;flex-direction:column;gap:6px;padding:22px;border-radius:22px;background:var(--s);border:1px solid var(--line);transition:.2s}
+  .dl a:hover{border-color:var(--a3);transform:translateY(-2px)}
+  .dl a.rec{background:linear-gradient(135deg,#6a00ff33,#ff0a9c2e);border-color:#ff0a9c88}
+  .dl b{font-size:19px}.dl span{color:var(--t2);font-size:14px}
+  .pill{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:var(--grad);color:#fff;width:max-content}
+  .steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .steps div{counter-increment:s;padding:26px;border-radius:24px;background:var(--s);border:1px solid var(--line)}
+  .steps div:before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--grad);font-weight:800;margin-bottom:14px}
+  details{background:var(--s);border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:700;font-size:17px}details p{color:var(--t2);margin:12px 0 0}
+  code{font:14px "SF Mono",Consolas,monospace;background:#ffffff12;padding:2px 7px;border-radius:6px}
+  footer{padding:50px 0 70px;color:#6e6e73;text-align:center;font-size:14px;border-top:1px solid var(--line)}
+  @media(max-width:760px){.navin .links{display:none}.gallery{grid-template-columns:1fr}.phones img{width:44%}section{padding:64px 0}}
+</style>
+</head>
+<body>
+<nav><div class="navin">
+  <a class="brand" href="#"><img src="logo.svg" alt=""><span>Astro<span class="grad">Deck</span></span></a>
+  <div class="links"><a href="#funciones">Funciones</a><a href="#descargar">Descargar</a><a href="#privacidad">Privacidad</a><a href="#faq">Preguntas</a><a href="https://github.com/AstroSoftwareMoon/AstroDeck">GitHub</a></div>
+  <a class="btn primary" href="#descargar" style="height:40px;padding:0 18px;font-size:15px">Descargar</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <img class="logo" src="logo.svg" alt="Logo de AstroDeck">
+  <h1>Tu escritorio,<br><span class="grad">desde cualquier lugar.</span></h1>
+  <p class="lead">AstroDeck es un escritorio remoto libre. Conéctate a tu PC desde otro ordenador, desde el móvil o desde el navegador. Directo, cifrado de extremo a extremo y sin crear ninguna cuenta.</p>
+  <div class="cta">
+    <a class="btn primary" id="dl-main" href="#descargar">⬇ Descargar gratis</a>
+    <a class="btn ghost" href="app/">🌐 Abrir AstroDeck Web</a>
+  </div>
+  <div class="small" id="dl-hint">Windows · macOS · Linux · Android · Web/iPhone — GPL-3.0</div>
+  <div class="shot"><img src="media/tour.gif" alt="Recorrido por AstroDeck: conectar, aceptar, ver y dibujar en la pantalla remota" loading="lazy"></div>
+</div></header>
+
+<section id="funciones"><div class="wrap">
+  <h2>Todo lo que esperas.<br><span class="grad">Y lo que no.</span></h2>
+  <p class="sub">Pensado para ayudar a tu familia, trabajar desde casa o entrar en tu propio servidor, con la estética cuidada de la familia Astro.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🔒</div><b>P2P y cifrado</b><p>WebRTC con DTLS-SRTP de un equipo a otro. Nadie en medio ve tu pantalla.</p></div>
+    <div class="card"><div class="ic">🌗</div><b>Código lunar</b><p>4 símbolos derivados de las claves de la conexión. Si coinciden en ambos lados, no hay intermediarios.</p></div>
+    <div class="card"><div class="ic">🖱️</div><b>Control total</b><p>Ratón, teclado, rueda, teclas especiales y varias pantallas, con latencia mínima.</p></div>
+    <div class="card"><div class="ic">✏️</div><b>Pizarra en vivo</b><p>Dibuja sobre la pantalla remota: los trazos aparecen en el otro equipo y se desvanecen solos.</p></div>
+    <div class="card"><div class="ic">📁</div><b>Archivos sin límite</b><p>Arrastra y suelta en ambos sentidos, con progreso en directo.</p></div>
+    <div class="card"><div class="ic">📋</div><b>Portapapeles compartido</b><p>Copia aquí, pega allí. Automático mientras dure la sesión.</p></div>
+    <div class="card"><div class="ic">💬</div><b>Chat integrado</b><p>Habla con la otra persona sin salir de la sesión.</p></div>
+    <div class="card"><div class="ic">⏺️</div><b>Graba y captura</b><p>Graba la sesión en vídeo o guarda una captura con un clic.</p></div>
+    <div class="card"><div class="ic">🔑</div><b>Acceso desatendido</b><p>Entra en tus propios equipos con contraseña. Nunca viaja: se usa un desafío criptográfico.</p></div>
+    <div class="card"><div class="ic">📱</div><b>Desde el móvil</b><p>Modo trackpad o toque directo, gestos, zoom y teclado con teclas especiales.</p></div>
+    <div class="card"><div class="ic">🛡️</div><b>Permisos en vivo</b><p>Decide qué puede hacer el otro y cámbialo en plena sesión. Aviso siempre visible.</p></div>
+    <div class="card"><div class="ic">🏠</div><b>Tu propio servidor</b><p>Funciona sin configurar nada, o con tu servidor de señalización y TURN en un minuto.</p></div>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <h2>Bonito <span class="grad">de verdad.</span></h2>
+  <p class="sub">Negro profundo, cristal líquido y el degradado de la luna. Temas claro y oscuro y cinco colores.</p>
+  <div class="gallery">
+    <img src="media/desktop-session.jpg" alt="Sesión remota con la pizarra" loading="lazy">
+    <div style="display:grid;gap:16px"><img src="media/desktop-request.jpg" alt="Petición de conexión con el código lunar" loading="lazy"><img src="media/desktop-chat.jpg" alt="Chat durante la sesión" loading="lazy"></div>
+  </div>
+  <div class="phones">
+    <img src="media/phone-home.jpg" alt="AstroDeck en el móvil" loading="lazy">
+    <img src="media/phone-session.jpg" alt="Controlar el PC desde el móvil" loading="lazy">
+    <img src="media/phone-settings.jpg" alt="Ajustes en el móvil" loading="lazy">
+  </div>
+</div></section>
+
+<section id="como"><div class="wrap">
+  <h2>Tres pasos. <span class="grad">Cero cuentas.</span></h2>
+  <p class="sub">&nbsp;</p>
+  <div class="steps">
+    <div><b>Abre AstroDeck en los dos equipos</b><p style="color:var(--t2);margin:6px 0 0">Cada uno tiene un AstroID de 9 cifras, generado en el propio dispositivo.</p></div>
+    <div><b>Escribe el AstroID del otro</b><p style="color:var(--t2);margin:6px 0 0">O escanea su código QR con el móvil.</p></div>
+    <div><b>El otro acepta</b><p style="color:var(--t2);margin:6px 0 0">Elige qué permisos das. Comprobáis el código lunar y listo.</p></div>
+  </div>
+</div></section>
+
+<section id="descargar"><div class="wrap">
+  <h2>Descargar <span class="grad">AstroDeck</span></h2>
+  <p class="sub">Gratis y libre. Sin anuncios, sin cuentas, sin rastreo.</p>
+  <div class="dl" id="dl"></div>
+  <p class="small" style="text-align:left">¿Quieres verificar las descargas? Comprueba <a class="grad" href="https://github.com/AstroSoftwareMoon/AstroDeck/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>. Todas las versiones en <a class="grad" href="https://github.com/AstroSoftwareMoon/AstroDeck/releases">GitHub Releases</a>.</p>
+</div></section>
+
+<section id="privacidad"><div class="wrap">
+  <h2>Privado <span class="grad">por diseño.</span></h2>
+  <div class="grid">
+    <div class="card"><b>Sin cuenta ni registro</b><p>Tu AstroID es un número aleatorio. No pedimos correo, teléfono ni nombre real.</p></div>
+    <div class="card"><b>Nada pasa por nosotros</b><p>La imagen, el sonido, el chat y los archivos van directos de un equipo a otro.</p></div>
+    <div class="card"><b>Sin telemetría</b><p>Ni analíticas, ni informes de fallos, ni «mejora de la experiencia». Nada.</p></div>
+    <div class="card"><b>Siempre con tu permiso</b><p>Cada conexión se acepta a mano (salvo tu acceso desatendido) y verás un aviso mientras dure.</p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <h2>Preguntas</h2>
+  <details><summary>¿Es gratis de verdad?</summary><p>Sí. AstroDeck es software libre bajo GPL-3.0, también para uso profesional.</p></details>
+  <details><summary>¿Puedo controlar un iPhone o un Android?</summary><p>Desde el móvil puedes ver y controlar ordenadores. Compartir la pantalla de un móvil está en la hoja de ruta.</p></details>
+  <details><summary>¿Y desde el iPhone?</summary><p>Abre <a class="grad" href="app/">AstroDeck Web</a> en Safari y pulsa «Compartir → Añadir a pantalla de inicio». Funciona como una app.</p></details>
+  <details><summary>¿Qué pasa si la red es muy restrictiva?</summary><p>En la mayoría de redes la conexión es directa. Si no lo es, añade tu servidor TURN en Ajustes → Red (hay un <code>docker-compose.yml</code> listo en el repositorio).</p></details>
+  <details><summary>macOS dice que la app no se puede abrir</summary><p>Aún no está firmada con un certificado de Apple. Haz clic derecho → Abrir, o ejecuta <code>xattr -cr /Applications/AstroDeck.app</code>. Después concede «Grabación de pantalla» y «Accesibilidad».</p></details>
+  <details><summary>Windows muestra «Windows protegió su PC»</summary><p>Pulsa «Más información → Ejecutar de todas formas». Ocurre con todas las apps nuevas sin certificado de firma.</p></details>
+</div></section>
+
+<footer><div class="wrap">
+  <img src="logo.svg" alt="" style="width:44px;margin:0 auto 12px">
+  AstroDeck · de la familia Astro · <a class="grad" href="https://github.com/AstroSoftwareMoon/AstroDeck">GitHub</a> · GPL-3.0
+</div></footer>
+
+<script>
+  const base = 'https://github.com/AstroSoftwareMoon/AstroDeck/releases/latest/download/';
+  const files = [
+    { os: 'win', name: 'Windows', sub: 'Instalador · x64', file: 'AstroDeck-Windows-x64-Setup.exe' },
+    { os: 'win', name: 'Windows portable', sub: 'Sin instalar · x64', file: 'AstroDeck-Windows-Portable.exe' },
+    { os: 'win', name: 'Windows ARM', sub: 'Instalador · arm64', file: 'AstroDeck-Windows-arm64-Setup.exe' },
+    { os: 'mac', name: 'macOS (Apple Silicon)', sub: 'M1, M2, M3, M4… · DMG', file: 'AstroDeck-macOS-arm64.dmg' },
+    { os: 'mac', name: 'macOS (Intel)', sub: 'DMG · x64', file: 'AstroDeck-macOS-x64.dmg' },
+    { os: 'linux', name: 'Linux AppImage', sub: 'Cualquier distribución · x64', file: 'AstroDeck-Linux-x86_64.AppImage' },
+    { os: 'linux', name: 'Linux .deb', sub: 'Debian, Ubuntu, Mint… · x64', file: 'AstroDeck-Linux-amd64.deb' },
+    { os: 'android', name: 'Android', sub: 'APK · Android 7 o superior', file: 'AstroDeck-Android.apk' },
+    { os: 'web', name: 'AstroDeck Web', sub: 'iPhone, iPad, Chromebook…', href: 'app/' },
+  ];
+  const ua = navigator.userAgent;
+  const mine = /Android/i.test(ua) ? 'android' : /iPhone|iPad/i.test(ua) ? 'web' : /Mac/i.test(ua) ? 'mac' : /Win/i.test(ua) ? 'win' : /Linux/i.test(ua) ? 'linux' : 'web';
+  const el = document.getElementById('dl');
+  files.sort((a, b) => (b.os === mine) - (a.os === mine));
+  let first = true;
+  for (const f of files) {
+    const a = document.createElement('a');
+    a.href = f.href || base + f.file;
+    const rec = f.os === mine && first;
+    if (rec) { a.className = 'rec'; first = false; document.getElementById('dl-main').href = a.href; document.getElementById('dl-main').textContent = '⬇ Descargar para ' + f.name; }
+    a.innerHTML = (rec ? '<span class="pill">Recomendado</span>' : '') + '<b>' + f.name + '</b><span>' + f.sub + '</span>';
+    el.append(a);
+  }
+</script>
+</body>
+</html>
