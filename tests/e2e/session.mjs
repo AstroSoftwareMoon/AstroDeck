@@ -178,7 +178,7 @@ async function main() {
     await viewer.evaluate(() => window.__astrodeck.sessions.peekDock());
     await viewer.click('.dock-tab[data-tab="111111111"]');
     assert(await viewer.evaluate(() => window.__astrodeck.sessions.active.remoteId === '111111111' && !window.__astrodeck.sessions.active.root.hidden && window.__astrodeck.sessions.list[1].root.hidden), 'al pulsar una pestaña se cambia de equipo');
-    if (SHOTS) { await viewer.waitForTimeout(800); await viewer.screenshot({ path: path.join(shotDir, 'desktop-tabs.png') }); }
+    if (SHOTS) { await viewer.evaluate(() => { document.querySelectorAll('.toast').forEach((el) => el.remove()); window.__astrodeck.sessions.peekDock(4000); }); await viewer.waitForTimeout(800); await viewer.screenshot({ path: path.join(shotDir, 'desktop-tabs.png') }); }
     await viewer.evaluate(() => window.__astrodeck.sessions.peekDock());
     await viewer.click('.dock-tab[data-tab="333333333"] [data-x]');
     await host2.waitForFunction(() => !window.__astrodeck.host.session, null, { timeout: 8000 });

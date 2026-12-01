@@ -95,6 +95,10 @@
     <div class="card"><div class="ic">🔑</div><b>Acceso desatendido</b><p>Entra en tus propios equipos con contraseña. Nunca viaja: se usa un desafío criptográfico.</p></div>
     <div class="card"><div class="ic">📱</div><b>Desde el móvil</b><p>Modo trackpad o toque directo, gestos, zoom y teclado con teclas especiales.</p></div>
     <div class="card"><div class="ic">🛡️</div><b>Permisos en vivo</b><p>Decide qué puede hacer el otro y cámbialo en plena sesión. Aviso siempre visible.</p></div>
+    <div class="card"><div class="ic">🗂️</div><b>Varias sesiones</b><p>Hasta 6 equipos a la vez en pestañas. Cambia de uno a otro con un clic.</p></div>
+    <div class="card"><div class="ic">🤖</div><b>Comparte tu Android</b><p>Enseña la pantalla del móvil y deja que te ayuden tocando y escribiendo a distancia.</p></div>
+    <div class="card"><div class="ic">🖨️</div><b>Impresión remota</b><p>Manda un documento y sale por la impresora del otro equipo.</p></div>
+    <div class="card"><div class="ic">🌅</div><b>Wake-on-LAN</b><p>Enciende un equipo dormido desde tu red o a través de otro AstroDeck, incluso desde el móvil.</p></div>
     <div class="card"><div class="ic">🏠</div><b>Tu propio servidor</b><p>Funciona sin configurar nada, o con tu servidor de señalización y TURN en un minuto.</p></div>
   </div>
 </div></section>
@@ -104,7 +108,7 @@
   <p class="sub">Negro profundo, cristal líquido y el degradado de la luna. Temas claro y oscuro y cinco colores.</p>
   <div class="gallery">
     <img src="media/desktop-session.jpg" alt="Sesión remota con la pizarra" loading="lazy">
-    <div style="display:grid;gap:16px"><img src="media/desktop-request.jpg" alt="Petición de conexión con el código lunar" loading="lazy"><img src="media/desktop-chat.jpg" alt="Chat durante la sesión" loading="lazy"></div>
+    <div style="display:grid;gap:16px"><img src="media/desktop-request.jpg" alt="Petición de conexión con el código lunar" loading="lazy"><img src="media/desktop-tabs.jpg" alt="Varios equipos a la vez en pestañas" loading="lazy"></div>
   </div>
   <div class="phones">
     <img src="media/phone-home.jpg" alt="AstroDeck en el móvil" loading="lazy">
@@ -143,7 +147,9 @@
 <section id="faq"><div class="wrap">
   <h2>Preguntas</h2>
   <details><summary>¿Es gratis de verdad?</summary><p>Sí. AstroDeck es software libre bajo GPL-3.0, también para uso profesional.</p></details>
-  <details><summary>¿Puedo controlar un iPhone o un Android?</summary><p>Desde el móvil puedes ver y controlar ordenadores. Compartir la pantalla de un móvil está en la hoja de ruta.</p></details>
+  <details><summary>¿Puedo controlar un iPhone o un Android?</summary><p>Android, sí: la app comparte la pantalla del móvil y, si activas «AstroDeck · control remoto» en Accesibilidad, se puede tocar y escribir a distancia. El iPhone no permite que otra app lo controle, pero desde él puedes ver y controlar ordenadores.</p></details>
+  <details><summary>¿Cómo se actualiza?</summary><p>Solo. En Windows, Linux y Android AstroDeck descarga las versiones nuevas desde GitHub Releases y se instalan al reiniciar (en Android confirmas la instalación). En macOS te avisa y abre la descarga. Puedes desactivarlo en Ajustes → Actualizaciones.</p></details>
+  <details><summary>¿En qué idiomas está?</summary><p>Español, inglés, portugués, francés, alemán e italiano. Sigue el idioma del sistema y se cambia en Ajustes.</p></details>
   <details><summary>¿Y desde el iPhone?</summary><p>Abre <a class="grad" href="app/">AstroDeck Web</a> en Safari y pulsa «Compartir → Añadir a pantalla de inicio». Funciona como una app.</p></details>
   <details><summary>¿Qué pasa si la red es muy restrictiva?</summary><p>En la mayoría de redes la conexión es directa. Si no lo es, añade tu servidor TURN en Ajustes → Red (hay un <code>docker-compose.yml</code> listo en el repositorio).</p></details>
   <details><summary>macOS dice que la app no se puede abrir</summary><p>Aún no está firmada con un certificado de Apple. Haz clic derecho → Abrir, o ejecuta <code>xattr -cr /Applications/AstroDeck.app</code>. Después concede «Grabación de pantalla» y «Accesibilidad».</p></details>

@@ -67,7 +67,7 @@ async function main() {
   const browser = await chromium.launch();
   let failed = false;
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: process.env.SHOTS === '1' ? 2 : 1 });
     const phone = await ctx.newPage();
     const viewer = await ctx.newPage();
     const errors = [];
@@ -95,6 +95,7 @@ async function main() {
     assert(acks > 5, `cada imagen se confirma para no saturar el móvil (${acks})`);
 
     await viewer.waitForSelector('[data-act="a-back"]');
+    if (process.env.SHOTS === '1') { await viewer.waitForTimeout(900); await viewer.screenshot({ path: path.join(root, 'docs/media/desktop-android.png') }); }
     assert(true, 'quien mira ve los botones Atrás, Inicio y Recientes de Android');
     await viewer.click('[data-act="a-back"]');
     await viewer.click('[data-act="a-recents"]');
