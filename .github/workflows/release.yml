@@ -1,15 +1,18 @@
 name: Release AstroDeck
 
-# Se lanza al publicar un Release en GitHub (o a mano). Compila todas las plataformas
-# y sube las descargas al mismo Release, con SHA256SUMS.txt.
+# Dos formas de lanzar una versión:
+#  1) Actions → «Release AstroDeck» → Run workflow (crea el Release con las notas de docs/releases/<tag>.md)
+#  2) Publicar un Release a mano en GitHub.
+# Compila Windows, macOS, Linux y Android y sube las descargas al Release, con SHA256SUMS.txt.
 on:
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Etiqueta del Release al que subir los archivos (p. ej. v1.0.0)'
+        description: 'Versión a publicar (p. ej. v1.0.0)'
         required: true
+        default: v1.0.0
 
 permissions:
   contents: write
@@ -18,8 +21,25 @@ env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
+  prepare:
+    name: Crear el Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear el Release si aún no existe
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "El Release $TAG ya existe"
+          else
+            NOTES="docs/releases/$TAG.md"; [ -f "$NOTES" ] || NOTES=/dev/null
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "AstroDeck ${TAG#v} 🌙" --notes-file "$NOTES" --latest
+          fi
+
   desktop:
     name: Escritorio · ${{ matrix.name }}
+    needs: [prepare]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -30,7 +50,7 @@ jobs:
           - { os: ubuntu-latest, name: Linux, args: --linux }
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ env.TAG }}' }
+        with: { ref: '${{ github.event.release.tag_name || github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -53,10 +73,11 @@ jobs:
 
   android:
     name: Android
+    needs: [prepare]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ env.TAG }}' }
+        with: { ref: '${{ github.event.release.tag_name || github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
