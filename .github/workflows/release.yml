@@ -13,6 +13,11 @@ on:
         description: 'Versión a publicar (p. ej. v1.0.0)'
         required: true
         default: v1.0.0
+      targets:
+        description: 'Qué compilar'
+        type: choice
+        options: [todo, escritorio, android]
+        default: todo
 
 permissions:
   contents: write
@@ -40,6 +45,7 @@ jobs:
   desktop:
     name: Escritorio · ${{ matrix.name }}
     needs: [prepare]
+    if: github.event_name == 'release' || inputs.targets != 'android'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -74,6 +80,7 @@ jobs:
   android:
     name: Android
     needs: [prepare]
+    if: github.event_name == 'release' || inputs.targets != 'escritorio'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -82,7 +89,6 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - uses: android-actions/setup-android@v3
       - run: npm ci
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
       - run: npm run build:web && npx cap sync android
@@ -117,7 +123,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
       - name: Sumas de verificación
-        run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          # Suma también lo que ya estaba subido al Release, para que SHA256SUMS.txt lo cubra todo.
+          mkdir -p prev && gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir prev --skip-existing || true
+          rm -f prev/SHA256SUMS.txt
+          for f in prev/*; do [ -e "out/$(basename "$f")" ] || cp "$f" out/; done
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Subir archivos
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         run: gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"

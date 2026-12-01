@@ -5,8 +5,8 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['site/**', 'src/**', 'docs/media/**']
+    branches: [main, ccr-e1870466-mvi6s0]
+    paths: ['site/**', 'src/**', 'docs/media/**', '.github/workflows/pages.yml']
 
 permissions:
   contents: read
