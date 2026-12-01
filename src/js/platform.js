@@ -75,10 +75,12 @@ export const platform = {
   fileSink(name, size) {
     if (isElectron) return native.fileSink(name, size);
     const parts = [];
-    return {
+    const sink = {
+      blob: null,
       write: async (chunk) => { parts.push(chunk); },
       close: async () => {
         const blob = new Blob(parts);
+        sink.blob = blob;
         if (isCapacitor) return saveOnAndroid(name, blob);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -89,6 +91,7 @@ export const platform = {
       },
       abort: async () => { parts.length = 0; },
     };
+    return sink;
   },
 
   async saveBlob(name, blob) {
@@ -103,6 +106,23 @@ export const platform = {
   },
 
   openDownloads() { if (isElectron) native.openDownloads(); },
+
+  // ---------- Impresión remota ----------
+  /** ¿Puede este dispositivo imprimir lo que le manden? (Android guarda el archivo y lo abre el usuario). */
+  canPrint: isElectron || !isCapacitor,
+  async printers() { return isElectron ? native.printers() : []; },
+  /** Imprime un archivo recibido: en escritorio en la impresora elegida; en el navegador con su diálogo. */
+  async printReceived(item, { printer = '', copies = 1 } = {}) {
+    if (isElectron) return native.printFile(item.path, { printer, copies });
+    if (!item.blob) throw new Error('sin datos');
+    return printInBrowser(item.blob, item.name);
+  },
+
+  // ---------- Wake-on-LAN ----------
+  canWakeDirect: isElectron,
+  async netInfo() { return isElectron ? native.netInfo() : []; },
+  async wake(mac, broadcasts = []) { if (!isElectron) throw new Error('no disponible'); return native.wake(mac, broadcasts); },
+
   openExternal(url) { if (isElectron) native.openExternal(url); else window.open(url, '_blank', 'noopener'); },
 
   async systemPermissions() { return isElectron ? native.systemPermissions() : null; },
@@ -111,6 +131,27 @@ export const platform = {
   setAutostart(on) { if (isElectron) native.setAutostart(on); },
   version() { return isElectron ? native.version : (globalThis.__APP_VERSION__ || '1.0.0'); },
 };
+
+function printInBrowser(blob, name) {
+  return new Promise((resolve, reject) => {
+    const type = blob.type || guessType(name);
+    if (!/^(application\/pdf|image\/|text\/)/.test(type)) { reject(new Error('tipo no imprimible')); return; }
+    const url = URL.createObjectURL(type === blob.type ? blob : new Blob([blob], { type }));
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;border:0;right:0;bottom:0';
+    frame.src = url;
+    frame.onload = () => {
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); resolve(true); } catch (e) { reject(e); }
+      setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 60000);
+    };
+    document.body.append(frame);
+  });
+}
+
+function guessType(name) {
+  const ext = String(name).toLowerCase().split('.').pop();
+  return { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', txt: 'text/plain', md: 'text/plain', csv: 'text/plain', log: 'text/plain', json: 'text/plain' }[ext] || '';
+}
 
 async function saveOnAndroid(name, blob) {
   // En Android guardamos en Documentos/AstroDeck mediante el plugin de sistema de archivos si está disponible.

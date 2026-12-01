@@ -48,6 +48,9 @@ function defaults() {
     turn: { urls: '', username: '', credential: '' },
     unattended: { enabled: false, salt: null, key: null, perms: { ...DEFAULT_PERMS } },
     defaultPerms: { ...DEFAULT_PERMS },
+    wakeRelay: true,
+    autoUpdate: true,
+    wake: {}, // AstroID -> [{ mac, broadcast }] para despertar equipos con Wake-on-LAN
     favorites: [],
     recents: [],
     transfers: [],
@@ -93,6 +96,20 @@ export const store = {
   removeFavorite(id) { store.set((s) => ({ favorites: s.favorites.filter((f) => f.id !== id) })); },
   addRecent(entry) {
     store.set((s) => ({ recents: [entry, ...s.recents.filter((r) => !(r.id === entry.id && r.dir === entry.dir))].slice(0, 30) }));
+  },
+  /** Datos de red de un equipo para poder despertarlo (Wake-on-LAN). */
+  setWake(id, list) {
+    const clean = (Array.isArray(list) ? list : []).filter((x) => x && /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(x.mac)).slice(0, 4)
+      .map((x) => ({ mac: x.mac, broadcast: /^\d{1,3}(\.\d{1,3}){3}$/.test(x.broadcast || '') ? x.broadcast : '' }));
+    if (!clean.length) return;
+    store.set((s) => ({ wake: { ...s.wake, [id]: clean } }));
+  },
+  wakeTargets(id) {
+    const s = store.get();
+    const list = [...(s.wake?.[id] || [])];
+    const fav = s.favorites.find((f) => f.id === id);
+    if (fav?.mac && !list.some((x) => x.mac === fav.mac)) list.unshift({ mac: fav.mac, broadcast: '' });
+    return list;
   },
   addTransfer(entry) {
     store.set((s) => ({ transfers: [entry, ...s.transfers].slice(0, 50) }));

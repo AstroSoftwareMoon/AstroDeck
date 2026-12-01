@@ -516,3 +516,49 @@ select.field { padding-right: 30px; }
   .sess-bar .icon-btn { width: 40px; height: 40px; }
   .sess-scroll { flex: 1; min-width: 0; -webkit-mask: linear-gradient(90deg, #000 85%, transparent); mask: linear-gradient(90deg, #000 85%, transparent); padding-right: 18px; }
 }
+
+/* ---------- Pestañas de sesión ---------- */
+.sess-pane { position: absolute; inset: 0; display: flex; overflow: hidden; }
+.sess-pane[hidden] { display: none; }
+.sess-dock {
+  position: absolute; z-index: 7; left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; max-width: calc(100vw - 24px);
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .3s;
+}
+.sess-dock.hide { transform: translate(-50%, calc(100% + 30px)); opacity: 0; pointer-events: none; }
+.sess-dock .icon-btn { width: 40px; height: 40px; flex: none; }
+.sess-dock .sep { width: 1px; height: 22px; background: var(--line-2); margin: 0 2px; flex: none; }
+.dock-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.dock-tabs::-webkit-scrollbar { display: none; }
+.dock-tab {
+  position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 4px; border-radius: 999px; cursor: pointer;
+  color: var(--text-2); font-weight: 700; font-size: 13.5px; flex: none; transition: background .2s, color .2s; outline: 0;
+}
+.dock-tab:hover, .dock-tab:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.dock-tab.on { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.dock-tab .avatar { width: 32px; height: 32px; border-radius: 50%; font-size: 12px; position: relative; }
+.dock-tab .st { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #111; background: var(--text-3); }
+.dock-tab .st.live { background: var(--ok); }
+.dock-tab .st.wait { background: #FFB020; animation: pulse 1.2s infinite; }
+.dock-name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-tab .badge-dot { position: static; margin-left: -2px; }
+.dock-x { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--text-3); }
+.dock-x:hover { background: var(--danger); color: #fff; }
+.sess-pill { position: relative; gap: 8px; }
+.sess-pill .badge-dot { top: -4px; right: -4px; }
+.sess-pill .live-dot { width: 8px; height: 8px; }
+@media (max-width: 860px) {
+  .sess-dock { left: 8px; right: 8px; transform: none; max-width: none; bottom: calc(8px + var(--safe-b)); }
+  .sess-dock.hide { transform: translateY(calc(100% + 30px)); }
+  .dock-tabs { flex: 1; }
+  .dock-name { max-width: 84px; }
+  .sess-pill > span:not(.badge-dot):not(.live-dot) { display: none; }
+}
+.session:has(.keys-bar:not([hidden])) .sess-dock { display: none; }
+
+/* ---------- Despertar (Wake-on-LAN) ---------- */
+.wake-ways { display: grid; gap: 10px; margin-top: 18px; }
+.wake-ways > .btn { justify-content: center; }
+.wake-relay { display: flex; gap: 8px; flex-wrap: wrap; }
+.wake-relay select { flex: 1; min-width: 180px; }
+.wake-relay input { width: 140px; }

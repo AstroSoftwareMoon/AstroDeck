@@ -21,9 +21,10 @@ export class FileChannel extends Emitter {
     conn.on('close', () => this._failAll());
   }
 
-  send(files) {
+  /** @param opts.print { printer, copies } para pedir que el otro lado lo imprima al recibirlo */
+  send(files, opts = {}) {
     for (const file of files) {
-      const item = { id: nextId(), name: file.name, size: file.size, file, dir: 'out', done: 0, state: 'queued' };
+      const item = { id: nextId(), name: file.name, size: file.size, file, dir: 'out', done: 0, state: 'queued', print: opts.print || null };
       this.queue.push(item);
       this.emit('progress', item);
     }
@@ -47,7 +48,7 @@ export class FileChannel extends Emitter {
   async _sendOne(item) {
     item.state = 'active';
     this.emit('progress', item);
-    this.conn.send(JSON.stringify({ t: 'start', id: item.id, name: item.name, size: item.size, mime: item.file.type || '' }));
+    this.conn.send(JSON.stringify({ t: 'start', id: item.id, name: item.name, size: item.size, mime: item.file.type || '', print: item.print || undefined }));
     let offset = 0;
     let lastEmit = 0;
     while (offset < item.size) {
@@ -84,7 +85,7 @@ export class FileChannel extends Emitter {
           return;
         }
         const name = sanitizeName(msg.name);
-        const item = { id: msg.id, name, size: Number(msg.size) || 0, dir: 'in', done: 0, state: 'active' };
+        const item = { id: msg.id, name, size: Number(msg.size) || 0, dir: 'in', done: 0, state: 'active', print: cleanPrint(msg.print) };
         item.sink = await platform.fileSink(name, item.size);
         this.incoming = item;
         this.emit('progress', item);
@@ -94,6 +95,7 @@ export class FileChannel extends Emitter {
         if (item.skip) return;
         await item._last;
         item.path = await item.sink.close();
+        item.blob = item.sink.blob || null;
         item.state = 'done';
         this.emit('progress', item);
       } else if (msg.t === 'denied') {
@@ -123,6 +125,12 @@ export class FileChannel extends Emitter {
   }
 
   close() { try { this.conn.close(); } catch { /* ya cerrado */ } }
+}
+
+/** Petición de impresión que llega con un archivo: solo dos campos sencillos. */
+export function cleanPrint(p) {
+  if (!p || typeof p !== 'object') return null;
+  return { printer: typeof p.printer === 'string' ? p.printer.slice(0, 200) : '', copies: Math.min(20, Math.max(1, Number(p.copies) || 1)) };
 }
 
 export function sanitizeName(name) {

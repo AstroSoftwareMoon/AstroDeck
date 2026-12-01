@@ -35,6 +35,10 @@ contextBridge.exposeInMainWorld('astrodeck', {
   },
   saveBuffer: (name, buf) => ipcRenderer.invoke('save-buffer', name, buf),
   openDownloads: () => ipcRenderer.send('open-downloads'),
+  printers: () => ipcRenderer.invoke('printers'),
+  printFile: (file, opts) => ipcRenderer.invoke('print-file', file, opts),
+  netInfo: () => ipcRenderer.invoke('net-info'),
+  wake: (mac, broadcasts) => ipcRenderer.invoke('wake', mac, broadcasts),
   openExternal: (url) => ipcRenderer.send('open-external', url),
 
   systemPermissions: () => ipcRenderer.invoke('system-permissions'),

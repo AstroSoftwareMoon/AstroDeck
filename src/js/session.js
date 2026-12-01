@@ -6,20 +6,23 @@ import { esc, h, toast, popMenu, initials, duration, chime } from './ui.js';
 import { isTouch, platform } from './platform.js';
 import { Ink } from './ink.js';
 import { formatBytes } from './files.js';
+import { sendToPrint, receivePrintJob } from './print.js';
 
 const MOD_CODES = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight']);
 const INK_COLORS = ['#FF0A9C', '#00E0A4', '#FFD60A', '#00B2FF', '#FFFFFF'];
 
 export class SessionView {
-  constructor(app, viewer) {
+  constructor(app, viewer, mgr, pane) {
     this.app = app;
     this.viewer = viewer;
-    this.root = document.getElementById('session');
+    this.mgr = mgr;
+    this.root = pane;
+    this.userMuted = false;
     this.drawer = null;
     this.unread = 0;
     this.files = new Map();
 
-    viewer.on('state', (s) => this._onState(s));
+    viewer.on('state', (s) => { this._onState(s); mgr.changed(); });
     viewer.on('code', (code) => this._setCode(code));
     viewer.on('stream', (stream) => this._onStream(stream));
     viewer.on('chat', (m) => this._onChat(m));
@@ -30,6 +33,7 @@ export class SessionView {
     });
     viewer.on('file', (item) => this._onFile(item));
     viewer.on('files-denied', () => toast(t('files.denied'), 'err'));
+    viewer.on('print', (item) => receivePrintJob(item, viewer.s?.remoteName || formatId(this.remoteId)));
     viewer.on('ended', (reason, s) => this._onEnded(reason, s));
   }
 
@@ -40,12 +44,32 @@ export class SessionView {
     this.drawMode = false;
     this.fill = false;
     this.zoom = { z: 1, x: 0, y: 0 };
-    this.root.hidden = false;
     this.root.innerHTML = '';
     this.stage = h(`<div class="stage"></div>`);
     this.root.append(this.stage);
     this._renderState({ state: 'connecting', remoteId });
     this.viewer.connect(remoteId);
+  }
+
+  /** ¿Es la pestaña que se ve ahora mismo? */
+  get front() { return this.mgr.active === this && this.mgr.visible; }
+
+  onFocusTab() {
+    this._applyMute();
+    requestAnimationFrame(() => this._layoutInk());
+    if (this.bar) this._showBar(true);
+  }
+
+  onBlurTab() {
+    this._releaseHeld();
+    this._applyMute();
+    this.root.querySelectorAll('.menu').forEach((m) => m.remove());
+  }
+
+  /** Solo suena la pestaña visible (y solo si el usuario no la ha silenciado). */
+  _applyMute() {
+    if (!this.video) return;
+    this.video.muted = this.userMuted || !this.front;
   }
 
   // ---------- Estados previos a la imagen ----------
@@ -103,8 +127,8 @@ export class SessionView {
     this.stage.innerHTML = '';
     this.video = h(`<video autoplay playsinline></video>`);
     this.video.srcObject = stream;
-    this.video.muted = false;
-    this.video.play().catch(() => { this.video.muted = true; this.video.play().catch(() => {}); this._renderBar(); });
+    this._applyMute();
+    this.video.play().catch(() => { this.video.muted = true; this.userMuted = true; this.video.play().catch(() => {}); this._renderBar(); });
     this.inkCanvas = h(`<canvas class="draw-layer"></canvas>`);
     this.ink = new Ink(this.inkCanvas);
     this.touchCursor = h(`<div class="touch-cursor" hidden></div>`);
@@ -123,6 +147,7 @@ export class SessionView {
     this.resizeObs = new ResizeObserver(() => this._layoutInk());
     this.resizeObs.observe(this.stage);
     this._showBar(true);
+    this.mgr.changed();
     this.viewer.quality(store.get().quality);
     this.timer = setInterval(() => this._tick(), 1000);
     setTimeout(() => this._snapshotThumb(), 2500);
@@ -174,8 +199,9 @@ export class SessionView {
         <span class="sep"></span>
         <button class="icon-btn" data-act="chat" title="${t('sess.chat')}">${icon('chat', 20)}${this.unread ? `<span class="badge-dot">${this.unread}</span>` : ''}</button>
         ${s.perms.files ? btn('files', 'folder', t('sess.files')) : ''}
+        ${s.perms.files ? btn('print', 'printer', t('print.remote')) : ''}
         ${btn('stats', 'signal', t('sess.stats'), this.hud ? 'on' : '')}
-        ${btn('sound', this.video?.muted ? 'mute' : 'volume', t('sess.audio'))}
+        ${btn('sound', this.userMuted ? 'mute' : 'volume', t('sess.audio'))}
         ${btn('fav', fav ? 'starFill' : 'star', t('sess.addFav'), fav ? 'accent' : '')}
         ${btn('full', document.fullscreenElement ? 'shrink' : 'expand', t('sess.fullscreen'))}
       </div>
@@ -190,6 +216,7 @@ export class SessionView {
     if (!this.bar) return;
     this.bar.classList.remove('hide');
     this.handle.hidden = true;
+    if (this.front) this.mgr.peekDock(sticky ? 4000 : 2500);
     clearTimeout(this.barTimer);
     if (!isTouch || !sticky) {
       this.barTimer = setTimeout(() => {
@@ -264,12 +291,14 @@ export class SessionView {
       case 'rec': this._toggleRecord(); break;
       case 'chat': this._openDrawer('chat'); break;
       case 'files': this._openDrawer('files'); break;
+      case 'print': sendToPrint(el, this.root, s.printers, (files, opts) => { const ok = this.viewer.sendFiles(files, opts); if (ok) this._openDrawer('files'); return ok; }); break;
       case 'stats':
         if (this.hud) { this.hud.remove(); this.hud = null; } else { this.hud = h(`<div class="hud glass"></div>`); this.root.append(this.hud); this._tick(); }
         this._renderBar();
         break;
       case 'sound':
-        this.video.muted = !this.video.muted;
+        this.userMuted = !this.userMuted;
+        this._applyMute();
         this._renderBar();
         break;
       case 'fav':
@@ -279,7 +308,7 @@ export class SessionView {
         break;
       case 'full':
         if (document.fullscreenElement) await document.exitFullscreen();
-        else await this.root.requestFullscreen?.().catch(() => {});
+        else await this.mgr.root.requestFullscreen?.().catch(() => {});
         setTimeout(() => this._renderBar(), 200);
         break;
       default: break;
@@ -349,6 +378,7 @@ export class SessionView {
     stage.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return this._touch.move(e);
       if (e.clientY < 70) this._showBar();
+      else if (e.clientY > window.innerHeight - 70) this.mgr.peekDock();
       const p = this._norm(e.clientX, e.clientY);
       if (!p) return;
       if (this.drawMode) { if (stroke) strokeBuf.push([p.x, p.y]); return; }
@@ -380,8 +410,14 @@ export class SessionView {
 
     // Teclado
     this.onKey = (e) => {
-      if (!this.viewer.s || this.viewer.s.state !== 'live') return;
+      if (!this.front || !this.viewer.s || this.viewer.s.state !== 'live') return;
       const tgt = e.target;
+      // Ctrl + Alt + ← / → cambia de pestaña sin mandar nada al equipo remoto.
+      if (e.ctrlKey && e.altKey && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && this.mgr.count > 1) {
+        e.preventDefault();
+        if (e.type === 'keydown') this.mgr.cycle(e.code === 'ArrowLeft' ? -1 : 1);
+        return;
+      }
       if (tgt.closest?.('.drawer, .modal, .menu') || (tgt.tagName === 'INPUT' && !tgt.classList.contains('kbd-proxy')) || tgt.tagName === 'TEXTAREA') return;
       if (tgt.classList?.contains('kbd-proxy') && e.key === 'Unidentified') return;
       if (!this.viewer.s.perms.control) return;
@@ -633,7 +669,7 @@ export class SessionView {
     if (this.drawer && this.drawerTab === tab) { this._closeDrawer(); return; }
     this._closeDrawer();
     this.drawerTab = tab;
-    if (tab === 'chat') { this.unread = 0; this._renderBar(); }
+    if (tab === 'chat') { this.unread = 0; this._renderBar(); this.mgr.changed(); }
     const s = this.viewer.s;
     this.drawer = h(`<aside class="drawer">
       <div class="drawer-head"><b>${esc(s.remoteName)}</b><button class="icon-btn" data-close>${icon('x', 20)}</button></div>
@@ -673,7 +709,8 @@ export class SessionView {
     } else if (m.from === 'remote') {
       this.unread++;
       this._renderBar();
-      this._showBar();
+      if (this.front) this._showBar();
+      this.mgr.changed();
       toast(`${this.viewer.s?.remoteName}: ${m.text.slice(0, 80)}`, 'info', 4000);
     }
   }
@@ -766,6 +803,7 @@ export class SessionView {
 
   // ---------- Fin ----------
   _onEnded(reason, s) {
+    this.app.lastEnd = reason;
     const msgs = {
       'not-online': 'conn.notOnline', timeout: 'conn.timeout', rejected: 'conn.rejected', busy: 'conn.busy', 'bad-password': 'conn.badPassword',
       locked: 'conn.locked', unsupported: 'conn.unsupported', closed: 'conn.closed', 'server-down': 'conn.serverDown', media: 'conn.media',
@@ -781,7 +819,7 @@ export class SessionView {
     if (s?.startedAt && this.video) this._snapshotThumb();
     this._teardown();
     if (reason === 'bad-password' && s?.remoteId) { this.open(s.remoteId); return; }
-    this.app.render();
+    this.mgr.remove(this);
   }
 
   _teardown() {
@@ -794,10 +832,9 @@ export class SessionView {
       window.removeEventListener('blur', this.onBlur);
       document.removeEventListener('visibilitychange', this.onBlur);
     }
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    this._closeDrawer();
     this.root.querySelectorAll('.menu').forEach((m) => m.remove());
     this.root.innerHTML = '';
-    this.root.hidden = true;
     Object.assign(this, { video: null, bar: null, hud: null, drawer: null, keysBar: null, palette: null, code: null, onKey: null, rec: null });
     // Clonamos para soltar todos los listeners del contenedor.
     const fresh = this.root.cloneNode(false);

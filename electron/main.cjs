@@ -7,6 +7,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const input = require('./input.cjs');
+const wol = require('./wol.cjs');
+const printing = require('./printing.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -268,6 +270,17 @@ function wireIpc() {
     return p;
   });
   ipcMain.on('open-downloads', () => shell.openPath(downloadsDir()));
+  // Impresión remota: solo archivos recibidos (dentro de Descargas/AstroDeck).
+  ipcMain.handle('printers', () => (win ? printing.listPrinters(win.webContents) : []));
+  ipcMain.handle('print-file', async (_e, file, opts) => {
+    const real = path.resolve(String(file || ''));
+    if (!real.startsWith(downloadsDir() + path.sep)) throw new Error('ruta no permitida');
+    await printing.printFile(real, { printer: String(opts?.printer || ''), copies: opts?.copies });
+    return true;
+  });
+  // Wake-on-LAN
+  ipcMain.handle('net-info', () => wol.localNetwork());
+  ipcMain.handle('wake', (_e, mac, broadcasts) => wol.wake(mac, Array.isArray(broadcasts) ? broadcasts.slice(0, 8) : []));
   ipcMain.on('open-external', (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(String(url)); });
   ipcMain.handle('system-permissions', () => {
     if (process.platform !== 'darwin') return { platform: process.platform };

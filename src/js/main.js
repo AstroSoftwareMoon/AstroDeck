@@ -5,11 +5,11 @@ import { store, formatId, cleanId, isValidId, pickColor } from './store.js';
 import { $, esc, h, toast, modal, initials, duration, chime } from './ui.js';
 import { Signal } from './net.js';
 import { HostController } from './host.js';
-import { ViewerController } from './viewer.js';
-import { SessionView } from './session.js';
+import { SessionManager } from './sessions.js';
 import { NAV, renderHome, renderBook, renderRecent, renderTransfers, renderSettings, renderPrivacy, renderAbout, bindIdInput } from './views.js';
 import { isElectron, isCapacitor, canBeControlled, platform } from './platform.js';
 import { formatBytes } from './files.js';
+import { sendToPrint, receivePrintJob } from './print.js';
 import { App as CapApp } from '@capacitor/app';
 
 const VIEWS = { home: renderHome, book: renderBook, recent: renderRecent, transfers: renderTransfers, settings: renderSettings, privacy: renderPrivacy, about: renderAbout };
@@ -20,10 +20,13 @@ class App {
     this.view = 'home';
     this.signal = new Signal();
     this.host = new HostController(this.signal);
-    this.viewer = new ViewerController(this.signal);
-    this.session = new SessionView(this, this.viewer);
+    this.sessions = new SessionManager(this, this.signal);
     this.requestModal = null;
   }
+
+  /** Pestaña visible (atajos para depurar y para las pruebas automáticas). */
+  get session() { return this.sessions.active; }
+  get viewer() { return this.sessions.active?.viewer ?? NO_VIEWER; }
 
   start() {
     const s = store.get();
@@ -58,7 +61,7 @@ class App {
     App.addListener('backButton', () => {
       const back = document.querySelector('.modal-backdrop');
       if (back) { back.querySelector('[data-close]')?.click(); return; }
-      if (this.viewer.active) { this.viewer.disconnect('user'); return; }
+      if (this.sessions.visible) { this.sessions.minimize(); return; }
       if (this.view !== 'home') { this.navigate('home'); return; }
       App.minimizeApp();
     });
@@ -91,12 +94,15 @@ class App {
       ${icon('monitor', 22)}
       <input class="connect-input" id="top-connect" inputmode="numeric" autocomplete="off" placeholder="${t('top.placeholder')}" maxlength="11" />
       <div class="top-actions">
+        <button class="btn btn-ghost sess-pill" id="top-sessions" hidden></button>
         <button class="btn btn-primary" id="top-go">${t('top.connect')} ${icon('arrowRight', 18)}</button>
       </div>`;
     const input = $('#top-connect');
     bindIdInput(input, () => this.connect(cleanId(input.value)));
     $('#top-go').addEventListener('click', () => this.connect(cleanId(input.value)));
+    $('#top-sessions').addEventListener('click', () => this.sessions.restore());
     this.renderStatus();
+    this.renderSessionsPill();
     this.render();
   }
 
@@ -107,6 +113,16 @@ class App {
     pill.dataset.s = st;
     pill.innerHTML = `<span class="status-dot"></span><span>${t(`status.${st}`)}</span>${st === 'offline' ? `<button id="retry">${t('status.retry')}</button>` : ''}`;
     pill.querySelector('#retry')?.addEventListener('click', () => this.signal.retryNow());
+  }
+
+  /** Botón "volver a mis sesiones" cuando están minimizadas. */
+  renderSessionsPill() {
+    const b = $('#top-sessions');
+    if (!b) return;
+    const n = this.sessions.count;
+    const unread = this.sessions.list.reduce((a, v) => a + (v.unread || 0), 0);
+    b.hidden = !n || this.sessions.visible;
+    b.innerHTML = `<span class="live-dot"></span>${icon('layers', 18)} <span>${t(n === 1 ? 'tabs.one' : 'tabs.many', { n })}</span>${unread ? `<span class="badge-dot">${unread}</span>` : ''}`;
   }
 
   navigate(view) {
@@ -133,7 +149,8 @@ class App {
     if (id === store.get().id) return toast(t('conn.self'), 'err');
     if (this.signal.status !== 'online') return toast(t('conn.serverDown'), 'err');
     if (this.host.session) return toast(t('conn.busy'), 'err');
-    this.session.open(id);
+    if (this.sessions.find(id)) { this.sessions.focus(this.sessions.find(id)); return; }
+    this.sessions.open(id);
   }
 
   _deepLink() {
@@ -167,6 +184,7 @@ class App {
         if (item.dir === 'in') toast(t('files.saved', { path: item.path || item.name }), 'ok');
       } else if (item.dir === 'in' && item.state === 'active' && !item._announced) { item._announced = true; toast(`${t('files.receiving')}: ${item.name} (${formatBytes(item.size)})`); }
     });
+    host.on('print', (item) => receivePrintJob(item, host.session?.name || '', { auto: true }));
     host.on('error', (e) => { if (e === 'media') toast(t('conn.media'), 'err'); });
     if ('Notification' in window && !isElectron && Notification.permission === 'default') {
       document.addEventListener('click', () => Notification.requestPermission().catch(() => {}), { once: true });
@@ -229,12 +247,16 @@ class App {
       <div class="row-actions">
         <button class="icon-btn" data-act="chat" title="${t('sess.chat')}" style="position:relative">${icon('chat', 20)}${this.hostUnread ? `<span class="badge-dot">${this.hostUnread}</span>` : ''}</button>
         <button class="icon-btn" data-act="file" title="${t('host.sendFile')}">${icon('upload', 20)}</button>
+        <button class="icon-btn" data-act="print" title="${t('print.there', { name: esc(s.name) })}">${icon('printer', 20)}</button>
         <button class="icon-btn" data-act="perms" title="${t('host.permissions')}">${icon('shield', 20)}</button>
         <button class="btn btn-danger btn-sm" data-act="stop">${icon('power', 18)} ${t('host.stop')}</button>
       </div>`;
     el.querySelector('[data-act="stop"]').addEventListener('click', () => this.host.end('host-stop'));
     el.querySelector('[data-act="perms"]').addEventListener('click', () => this._hostPerms());
     el.querySelector('[data-act="chat"]').addEventListener('click', () => this._hostChat());
+    el.querySelector('[data-act="print"]').addEventListener('click', (e) => {
+      sendToPrint(e.currentTarget, document.body, this.host.session?.remotePrinters, (files, opts) => this.host.sendFiles(files, opts));
+    });
     el.querySelector('[data-act="file"]').addEventListener('click', () => {
       const fi = h('<input type="file" multiple hidden />');
       fi.addEventListener('change', () => { if (fi.files.length) this.host.sendFiles([...fi.files]); });
@@ -285,5 +307,7 @@ class App {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
   }
 }
+
+const NO_VIEWER = { s: null, active: false, chat() {}, sendFiles() { return false; }, disconnect() {}, input() {} };
 
 new App().start();

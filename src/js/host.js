@@ -4,6 +4,7 @@ import { randomB64, proof, safeEqual, moonCode } from './crypto.js';
 import { platform, canHost, canBeControlled, osName } from './platform.js';
 import { FileChannel } from './files.js';
 import { store } from './store.js';
+import { handleWakeRelay } from './wake.js';
 
 const REQUEST_TIMEOUT = 45000;
 const INPUT_TYPES = new Set(['mm', 'md', 'mu', 'wh', 'kd', 'ku', 'type', 'combo']);
@@ -28,10 +29,18 @@ export class HostController extends Emitter {
       else conn.on('open', () => conn.close());
       return;
     }
+    if (conn.label === 'wol') { handleWakeRelay(conn); return; }
     if (conn.label !== 'ctrl') { conn.on('open', () => conn.close()); return; }
 
     conn.on('open', () => {
       if (!canHost) return this._deny(conn, 'unsupported');
+      // El mismo equipo vuelve a llamar (p. ej. reintento tras un fallo de red): sustituye a su petición anterior.
+      const old = this.pending;
+      if (old && old.remoteId === remoteId) {
+        this._clearPending();
+        try { old.conn.close(); } catch { /* */ }
+        this.emit('request-cancelled', old);
+      }
       if (this.busy) return this._deny(conn, 'busy');
       const meta = conn.metadata || {};
       const nonce = randomB64(24);
@@ -63,6 +72,7 @@ export class HostController extends Emitter {
   _send(conn, msg) { try { if (conn.open) conn.send(msg); } catch (e) { console.warn(e); } }
 
   _deny(conn, reason) {
+    this.lastDeny = reason;
     this._send(conn, { t: 'denied', reason });
     if (this.pending?.conn === conn) this._clearPending();
     setTimeout(() => { try { conn.close(); } catch { /* */ } }, 400);
@@ -131,7 +141,14 @@ export class HostController extends Emitter {
     };
     this.session = s;
     platform.setControlScreen(s.screenId);
-    this._send(s.conn, { t: 'accepted', perms, screens: screens.map(({ id, name }) => ({ id, name })), screen: s.screenId, control: canBeControlled });
+    // Extras para quien ya tiene permiso: impresoras (impresión remota) y red (para despertar este equipo luego).
+    const [printers, net] = await Promise.all([platform.printers().catch(() => []), platform.netInfo().catch(() => [])]);
+    if (this.session !== s) return;
+    this._send(s.conn, {
+      t: 'accepted', perms, screens: screens.map(({ id, name }) => ({ id, name })), screen: s.screenId, control: canBeControlled,
+      printers: (printers || []).slice(0, 30).map(({ name, label, isDefault }) => ({ name, label, isDefault })),
+      wol: (net || []).map(({ mac, broadcast }) => ({ mac, broadcast })),
+    });
     s.conn.on('close', () => { if (this.session === s) this.end('remote-closed'); });
 
     s.call = this.signal.call(s.remoteId, stream, { kind: 'screen' });
@@ -184,6 +201,9 @@ export class HostController extends Emitter {
       case 'screen':
         this._switchScreen(s, msg.id);
         break;
+      case 'info':
+        if (Array.isArray(msg.printers)) s.remotePrinters = msg.printers.filter((x) => x && typeof x.name === 'string').slice(0, 30).map(({ name, label, isDefault }) => ({ name: String(name).slice(0, 200), label: String(label || name).slice(0, 200), isDefault: !!isDefault }));
+        break;
       case 'bye':
         this.end('remote-bye');
         break;
@@ -212,13 +232,16 @@ export class HostController extends Emitter {
   _attachFiles(conn) {
     const s = this.session;
     s.files = new FileChannel(conn, { canReceive: () => !!this.session?.perms.files });
-    s.files.on('progress', (item) => this.emit('file', item));
+    s.files.on('progress', (item) => {
+      this.emit('file', item);
+      if (item.dir === 'in' && item.state === 'done' && item.print && this.session?.perms.files) this.emit('print', item);
+    });
   }
 
-  sendFiles(files) {
+  sendFiles(files, opts) {
     const s = this.session;
     if (!s?.files) return false;
-    s.files.send(files);
+    s.files.send(files, opts);
     return true;
   }
 

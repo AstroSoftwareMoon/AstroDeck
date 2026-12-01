@@ -1,0 +1,2 @@
+// pendiente
+export default {};

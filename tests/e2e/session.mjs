@@ -20,7 +20,7 @@ const shotDir = path.join(root, 'docs/media');
 function log(...a) { console.log('•', ...a); }
 function assert(cond, msg) { if (!cond) throw new Error(`FALLO: ${msg}`); log('ok -', msg); }
 
-function serveDist() {
+function serveDist(port = WEB_PORT) {
   const dist = path.join(root, 'dist');
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
   return new Promise((res) => {
@@ -31,7 +31,7 @@ function serveDist() {
       if (!f.startsWith(dist) || !fs.existsSync(f)) { rsp.writeHead(404); return rsp.end(); }
       rsp.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
       fs.createReadStream(f).pipe(rsp);
-    }).listen(WEB_PORT, '127.0.0.1', () => res(srv));
+    }).listen(port, '127.0.0.1', () => res(srv));
   });
 }
 
@@ -58,6 +58,7 @@ function seed(id, name, lang = 'es') {
 async function main() {
   const server = spawn(process.execPath, [path.join(root, 'server/index.js')], { env: { ...process.env, PORT: String(SIGNAL_PORT), HOST: '127.0.0.1' }, stdio: 'inherit' });
   const web = await serveDist();
+  const web2 = await serveDist(WEB_PORT + 1); // segundo origen = segundo anfitrión con su propio almacenamiento
   await new Promise((r) => setTimeout(r, 800));
   const browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
@@ -83,7 +84,7 @@ async function main() {
     await host.addInitScript((s) => { if (location.hostname === 'localhost' && !localStorage.getItem('astrodeck.v1')) localStorage.setItem('astrodeck.v1', JSON.stringify(s)); }, seed('111111111', 'Estudio de Leo'));
     await viewer.addInitScript((s) => { if (location.hostname === '127.0.0.1' && !localStorage.getItem('astrodeck.v1')) localStorage.setItem('astrodeck.v1', JSON.stringify(s)); }, seed('222222222', 'Portátil de Ana'));
     // El anfitrión "comparte" el escritorio de demostración: un canvas animado que viaja por WebRTC de verdad.
-    await host.addInitScript((png) => {
+    const fakeScreen = (p) => p.addInitScript((png) => {
       navigator.mediaDevices.getDisplayMedia = async () => {
         const img = new Image();
         img.src = `data:image/png;base64,${png}`;
@@ -103,6 +104,7 @@ async function main() {
         return c.captureStream(30);
       };
     }, desktopPng);
+    await fakeScreen(host);
     await host.goto(`http://localhost:${WEB_PORT}/`);
     await viewer.goto(`http://127.0.0.1:${WEB_PORT}/`);
 
@@ -170,6 +172,59 @@ async function main() {
       await host.screenshot({ path: path.join(shotDir, 'desktop-hosting.png') });
     }
 
+    // Impresión remota: el espectador manda un documento a imprimir; el anfitrión (navegador) lo ofrece imprimir.
+    await viewer.evaluate(() => window.__astrodeck.viewer.sendFiles([new File(['Hola impresora'], 'nota.txt', { type: 'text/plain' })], { print: { printer: '', copies: 2 } }));
+    await host.waitForSelector('[data-print]', { timeout: 10000 });
+    assert((await host.textContent('.modal')).includes('nota.txt'), 'el documento llega al otro equipo con la petición de imprimir');
+    await host.click('.modal [data-close]:not(.close-x)');
+
+    // Wake-on-LAN por relé: el anfitrión web no puede enviar paquetes UDP y lo dice claramente.
+    await viewer.evaluate(() => window.__astrodeck.sessions.minimize());
+    await viewer.evaluate(() => window.__astrodeck.navigate('book'));
+    await viewer.click('[data-edit="444555666"]');
+    await viewer.fill('#fav-mac', 'AA-BB-CC-DD-EE-01');
+    await viewer.click('[data-save]');
+    await viewer.waitForSelector('[data-wake="444555666"]');
+    assert(true, 'al guardar la MAC aparece el botón de despertar');
+    await viewer.click('[data-wake="444555666"]');
+    await viewer.selectOption('#wk-relay', 'other');
+    await viewer.fill('#wk-relay-id', '111111111');
+    await viewer.click('[data-relay]');
+    await viewer.waitForFunction(() => [...document.querySelectorAll('.toast')].some((x) => /no permite despertar/.test(x.textContent)), null, { timeout: 15000 });
+    assert(true, 'la petición de despertar viaja al equipo puente y vuelve su respuesta');
+    await viewer.keyboard.press('Escape');
+    await viewer.evaluate(() => window.__astrodeck.sessions.restore());
+
+    // Varias sesiones en pestañas: un segundo anfitrión a la vez
+    const host2 = await ctx.newPage();
+    host2.on('pageerror', (e) => errors.push(`host2: ${e.message}`));
+    await host2.addInitScript((s) => { if (!localStorage.getItem('astrodeck.v1')) localStorage.setItem('astrodeck.v1', JSON.stringify(s)); }, seed('333333333', 'Servidor del taller'));
+    await fakeScreen(host2);
+    await host2.goto(`http://localhost:${WEB_PORT + 1}/`);
+    await online(host2);
+    await viewer.evaluate(() => window.__astrodeck.sessions.newConnection());
+    assert(await viewer.isVisible('#top-sessions'), 'al volver al inicio las sesiones siguen abiertas (botón de sesiones visible)');
+    assert(await viewer.evaluate(() => window.__astrodeck.sessions.list[0].viewer.s?.state === 'live'), 'la primera sesión sigue en directo en segundo plano');
+    await viewer.fill('#home-connect', '333333333');
+    await viewer.press('#home-connect', 'Enter');
+    await host2.waitForSelector('[data-accept]', { timeout: 15000 });
+    await host2.click('[data-accept]');
+    await viewer.waitForFunction(() => window.__astrodeck.sessions.list.length === 2 && window.__astrodeck.sessions.list.every((v) => v.viewer.s?.state === 'live'), null, { timeout: 20000 });
+    assert(true, 'dos sesiones en directo a la vez, cada una en su pestaña');
+    assert(await viewer.evaluate(() => window.__astrodeck.sessions.active.remoteId === '333333333' && document.querySelectorAll('.dock-tab').length === 2), 'el dock muestra las dos pestañas y la nueva está delante');
+    await viewer.evaluate(() => window.__astrodeck.viewer.chat('Hola taller'));
+    await host2.waitForFunction(() => window.__astrodeck.host.session?.chat.some((m) => m.text === 'Hola taller'), null, { timeout: 5000 });
+    assert(await host.evaluate(() => !window.__astrodeck.host.session.chat.some((m) => m.text === 'Hola taller')), 'cada pestaña habla solo con su equipo');
+    await viewer.evaluate(() => window.__astrodeck.sessions.peekDock());
+    await viewer.click('.dock-tab[data-tab="111111111"]');
+    assert(await viewer.evaluate(() => window.__astrodeck.sessions.active.remoteId === '111111111' && !window.__astrodeck.sessions.active.root.hidden && window.__astrodeck.sessions.list[1].root.hidden), 'al pulsar una pestaña se cambia de equipo');
+    if (SHOTS) { await viewer.waitForTimeout(800); await viewer.screenshot({ path: path.join(shotDir, 'desktop-tabs.png') }); }
+    await viewer.evaluate(() => window.__astrodeck.sessions.peekDock());
+    await viewer.click('.dock-tab[data-tab="333333333"] [data-x]');
+    await host2.waitForFunction(() => !window.__astrodeck.host.session, null, { timeout: 8000 });
+    assert(await viewer.evaluate(() => window.__astrodeck.sessions.list.length === 1 && window.__astrodeck.sessions.active.remoteId === '111111111'), 'cerrar una pestaña solo cuelga esa sesión');
+    await host2.close();
+
     // Fin de sesión
     await viewer.evaluate(() => window.__astrodeck.viewer.disconnect('user'));
     await host.waitForFunction(() => !window.__astrodeck.host.session, null, { timeout: 8000 });
@@ -195,12 +250,12 @@ async function main() {
     console.error(e);
     try {
       const pages = browser.contexts()[0].pages();
-      for (const p of pages.slice(1)) {
+      for (const p of pages) {
         console.error('DIAG', await p.evaluate(() => {
           const a = window.__astrodeck;
-          const hs = a.host.session; const vs = a.viewer.s;
+          const hs = a.host.session; const vs = a.viewer?.s;
           return JSON.stringify({
-            url: location.href, signal: a.signal.status,
+            url: location.href, signal: a.signal.status, pending: !!a.host.pending, lastEnd: a.lastEnd, lastDeny: a.host.lastDeny, conns: Object.values(a.signal.peer?.connections || {}).map((l) => l.map((c) => `${c.label}:${c.open}`)),
             host: hs ? { tracks: hs.stream?.getTracks().map((t) => t.readyState), call: !!hs.call, ice: hs.call?.peerConnection?.iceConnectionState, open: hs.call?.open } : null,
             viewer: vs ? { state: vs.state, call: !!vs.call, ice: vs.call?.peerConnection?.iceConnectionState, ctrlIce: vs.conn?.peerConnection?.iceConnectionState } : null,
           });
@@ -211,6 +266,7 @@ async function main() {
     await browser.close();
     server.kill();
     web.close();
+    web2.close();
   }
   if (failed) process.exit(1);
   console.log('\nTodas las pruebas E2E han pasado ✔');

@@ -2,46 +2,71 @@
 import { Emitter, astroIdOf, StatsProbe } from './net.js';
 import { deriveKey, proof, moonCode } from './crypto.js';
 import { store } from './store.js';
-import { osName } from './platform.js';
+import { osName, platform } from './platform.js';
 import { FileChannel } from './files.js';
 
 const CONNECT_TIMEOUT = 20000;
+const HELLO_TIMEOUT = 5000;
 
 export class ViewerController extends Emitter {
   constructor(signal) {
     super();
     this.signal = signal;
     this.s = null;
-    signal.on('call', (call) => this._onCall(call));
-    signal.on('error', (type, err) => {
-      if (!this.s || this.s.state === 'live') return;
-      if (type === 'peer-unavailable' && String(err?.message || '').includes(this.s.remoteId)) this._fail('not-online');
-    });
+  }
+
+  /** Errores del servidor de señalización (los reparte el gestor de pestañas). */
+  onSignalError(type, err) {
+    if (!this.s || this.s.state === 'live') return;
+    if (type === 'peer-unavailable' && String(err?.message || '').includes(this.s.remoteId)) this._fail('not-online');
   }
 
   get active() { return !!this.s; }
 
   connect(remoteId) {
     if (this.s) this.disconnect('replaced');
+    const s = { remoteId, conn: null, state: 'connecting', chat: [], perms: {}, startedAt: 0, remoteName: remoteId };
+    this.s = s;
+    if (!this._dial(s)) { this.s = null; this.emit('ended', 'server-down'); return; }
+    this.emit('state', s);
+    s.timer = setTimeout(() => { if (this.s === s && s.state === 'connecting') this._fail('timeout'); }, CONNECT_TIMEOUT);
+  }
+
+  /** Abre el canal de control. Si se abre pero el saludo no llega, se reintenta una vez. */
+  _dial(s) {
     const me = store.get();
     let conn;
     try {
-      conn = this.signal.connect(remoteId, { label: 'ctrl', metadata: { name: me.name, device: osName(), v: 1 } });
+      conn = this.signal.connect(s.remoteId, { label: 'ctrl', metadata: { name: me.name, device: osName(), v: 1 } });
     } catch {
-      this.emit('ended', 'server-down');
-      return;
+      return false;
     }
-    const s = { remoteId, conn, state: 'connecting', chat: [], perms: {}, startedAt: 0, remoteName: remoteId };
-    this.s = s;
-    this.emit('state', s);
-    s.timer = setTimeout(() => { if (this.s === s && s.state === 'connecting') this._fail('timeout'); }, CONNECT_TIMEOUT);
+    s.conn = conn;
     conn.on('open', async () => {
+      if (s.conn !== conn) return;
+      clearTimeout(s.helloTimer);
+      s.helloTimer = setTimeout(() => this._redial(s, conn), HELLO_TIMEOUT);
       s.code = await moonCode(conn.peerConnection?.localDescription?.sdp, conn.peerConnection?.remoteDescription?.sdp);
-      this.emit('code', s.code);
+      if (s.conn === conn) this.emit('code', s.code);
     });
-    conn.on('data', (msg) => this._onData(s, msg));
-    conn.on('close', () => { if (this.s === s) this._fail(s.state === 'live' ? 'closed' : 'rejected'); });
-    conn.on('error', () => { if (this.s === s) this._fail('closed'); });
+    conn.on('data', (msg) => { if (s.conn === conn) this._onData(s, msg); });
+    conn.on('close', () => {
+      if (this.s !== s || s.conn !== conn) return;
+      // Un canal que se cae antes del saludo suele ser un fallo de red puntual: se reintenta una vez.
+      if (!s.hello && this._redial(s, conn)) return;
+      this._fail(s.state === 'live' ? 'closed' : 'rejected');
+    });
+    conn.on('error', () => { if (this.s === s && s.conn === conn) this._fail('closed'); });
+    return true;
+  }
+
+  _redial(s, conn) {
+    if (this.s !== s || s.conn !== conn || s.hello || s.redialed) return false;
+    s.redialed = true;
+    clearTimeout(s.helloTimer);
+    s.conn = null;
+    try { conn.close(); } catch { /* */ }
+    return this._dial(s);
   }
 
   _send(msg) {
@@ -54,6 +79,7 @@ export class ViewerController extends Emitter {
     switch (msg.t) {
       case 'hello': {
         clearTimeout(s.timer);
+        clearTimeout(s.helloTimer);
         s.hello = msg;
         s.remoteName = String(msg.name || s.remoteId).slice(0, 48);
         s.remoteOs = msg.os;
@@ -72,12 +98,16 @@ export class ViewerController extends Emitter {
         s.screens = msg.screens || [];
         s.screen = msg.screen;
         s.control = !!msg.control;
+        s.printers = Array.isArray(msg.printers) ? msg.printers.filter((x) => x && typeof x.name === 'string').slice(0, 30) : [];
+        if (Array.isArray(msg.wol)) store.setWake(s.remoteId, msg.wol);
         s.state = 'accepted';
         s.startedAt = Date.now();
         if (s.pendingRemember) {
           store.upsertFavorite({ id: s.remoteId, alias: store.favorite(s.remoteId)?.alias || s.remoteName, access: s.pendingRemember });
         }
         this._openFiles(s);
+        // Le contamos al anfitrión qué impresoras tenemos (para que pueda mandarnos algo a imprimir).
+        platform.printers().then((list) => this._send({ t: 'info', printers: (list || []).slice(0, 30) })).catch(() => {});
         this.emit('state', s);
         break;
       case 'denied':
@@ -146,15 +176,18 @@ export class ViewerController extends Emitter {
     conn.on('open', () => {
       if (this.s !== s) return conn.close();
       s.files = new FileChannel(conn, { canReceive: () => true });
-      s.files.on('progress', (item) => this.emit('file', item));
+      s.files.on('progress', (item) => {
+        this.emit('file', item);
+        if (item.dir === 'in' && item.state === 'done' && item.print) this.emit('print', item);
+      });
       s.files.on('denied', () => this.emit('files-denied'));
     });
   }
 
-  sendFiles(files) {
+  sendFiles(files, opts) {
     if (!this.s?.files) return false;
     if (!this.s.perms.files) { this.emit('files-denied'); return false; }
-    this.s.files.send(files);
+    this.s.files.send(files, opts);
     return true;
   }
 
@@ -193,6 +226,7 @@ export class ViewerController extends Emitter {
   _teardown(s) {
     this.s = null;
     clearTimeout(s.timer);
+    clearTimeout(s.helloTimer);
     if (s.startedAt) {
       store.addRecent({ id: s.remoteId, name: s.remoteName, dir: 'out', at: s.startedAt, duration: Date.now() - s.startedAt, thumb: s.thumb });
     }

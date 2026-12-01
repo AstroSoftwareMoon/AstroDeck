@@ -7,6 +7,7 @@ import { canHost, canBeControlled, isElectron, kind, platform } from './platform
 import { randomB64, deriveKey } from './crypto.js';
 import { formatBytes } from './files.js';
 import QRCode from 'qrcode';
+import { wakeDialog, normalizeMac } from './wake.js';
 
 export const NAV = [
   { id: 'home', icon: 'home' },
@@ -44,6 +45,11 @@ function row(r, actions = '') {
     <div class="row-main"><div class="row-title">${esc(name)}</div><div class="row-sub">${formatId(r.id)}${r.at ? ` · ${esc(timeAgo(r.at))}` : ''}${r.duration ? ` · ${duration(r.duration)}` : ''}${r.dir ? ` · ${t(r.dir === 'in' ? 'recent.incoming' : 'recent.outgoing')}` : ''}</div></div>
     <div class="row-actions">${actions}</div>
   </div>`;
+}
+
+/** Botón "despertar" si sabemos la MAC de ese equipo. */
+function wakeBtn(id) {
+  return store.wakeTargets(id).length ? `<button class="icon-btn" data-wake="${esc(id)}" title="${t('wake.button')}">${icon('sunrise', 19)}</button>` : '';
 }
 
 export function renderHome(app) {
@@ -104,7 +110,7 @@ export function renderHome(app) {
 
     <h2 class="section">${icon('sparkle', 24)} ${t('home.features')}</h2>
     <div class="features">
-      ${[['lock', 'p2p'], ['upload', 'files'], ['pen', 'draw'], ['moon', 'verify'], ['phone', 'mobile'], ['record', 'record']]
+      ${[['lock', 'p2p'], ['layers', 'tabs'], ['upload', 'files'], ['printer', 'print'], ['pen', 'draw'], ['moon', 'verify'], ['phone', 'mobile'], ['sunrise', 'wake'], ['record', 'record']]
         .map(([ic, k]) => `<div class="feature"><div class="f-ico">${icon(ic, 22)}</div><b>${t(`feat.${k}`)}</b><p>${t(`feat.${k}.d`)}</p></div>`).join('')}
     </div>
   </div>`);
@@ -160,6 +166,7 @@ export function editFavorite(app, fav = null) {
     <div style="display:grid;gap:12px;margin-top:16px">
       <label class="setting-text"><small>${t('book.alias')}</small><input class="field" style="width:100%" id="fav-alias" value="${esc(fav?.alias || '')}" maxlength="48" autofocus /></label>
       <label class="setting-text"><small>${t('book.id')}</small><input class="field" style="width:100%" id="fav-id" inputmode="numeric" value="${fav ? formatId(fav.id) : ''}" ${fav ? 'disabled' : ''} placeholder="000 000 000" /></label>
+      <label class="setting-text"><small>${t('wake.mac')} · ${t('common.optional')}</small><input class="field" style="width:100%;font-family:var(--mono)" id="fav-mac" value="${esc(fav?.mac || (fav ? store.wakeTargets(fav.id)[0]?.mac || '' : ''))}" placeholder="aa:bb:cc:dd:ee:ff" maxlength="17" /></label>
     </div>
     <div class="modal-actions">
       ${fav ? `<button class="btn btn-ghost" data-del>${icon('trash', 18)} ${t('book.remove')}</button>` : `<button class="btn btn-ghost" data-close>${t('common.cancel')}</button>`}
@@ -170,7 +177,10 @@ export function editFavorite(app, fav = null) {
   m.el.querySelector('[data-save]').addEventListener('click', () => {
     const id = fav?.id || cleanId(idIn.value);
     if (!isValidId(id)) return toast(t('conn.invalidId'), 'err');
-    store.upsertFavorite({ id, alias: m.el.querySelector('#fav-alias').value.trim() || formatId(id) });
+    const macText = m.el.querySelector('#fav-mac').value.trim();
+    const mac = macText ? normalizeMac(macText) : '';
+    if (macText && !mac) return toast(t('wake.badMac'), 'err');
+    store.upsertFavorite({ id, alias: m.el.querySelector('#fav-alias').value.trim() || formatId(id), mac });
     toast(t('book.added'), 'ok');
     m.close();
     app.render();
@@ -200,9 +210,10 @@ export function renderBook(app) {
     const list = s.favorites.filter((f) => !q || (f.alias || '').toLowerCase().replace(/\s/g, '').includes(q) || f.id.includes(q));
     el.querySelector('#book-tiles').innerHTML = list.length ? list.map(tile).join('') : '';
     el.querySelector('#book-list').innerHTML = list.length
-      ? list.map((f) => row(f, `<button class="icon-btn" data-edit="${esc(f.id)}" title="${t('book.edit')}">${icon('pen', 18)}</button><button class="icon-btn accent" data-connect="${esc(f.id)}" title="${t('book.connect')}">${icon('arrowRight', 20)}</button>`)).join('')
+      ? list.map((f) => row(f, `${wakeBtn(f.id)}<button class="icon-btn" data-edit="${esc(f.id)}" title="${t('book.edit')}">${icon('pen', 18)}</button><button class="icon-btn accent" data-connect="${esc(f.id)}" title="${t('book.connect')}">${icon('arrowRight', 20)}</button>`)).join('')
       : `<div class="empty">${t('book.empty')}</div>`;
     el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => editFavorite(app, store.favorite(b.dataset.edit))));
+    el.querySelectorAll('[data-wake]').forEach((b) => b.addEventListener('click', () => wakeDialog(app, b.dataset.wake)));
   };
   el.querySelector('#book-q').addEventListener('input', draw);
   el.querySelector('[data-act="add"]').addEventListener('click', () => editFavorite(app));
@@ -215,7 +226,7 @@ export function renderRecent(app) {
   const el = h(`<div class="view">
     <h1 class="title">${t('recent.title')}</h1>
     <p class="subtitle">${s.recents.length}</p>
-    ${s.recents.length ? `<div class="list">${s.recents.map((r) => row(r, `
+    ${s.recents.length ? `<div class="list">${s.recents.map((r) => row(r, `${r.dir === 'out' ? wakeBtn(r.id) : ''}
       <button class="icon-btn" data-fav="${esc(r.id)}" title="${t('sess.addFav')}">${icon(store.favorite(r.id) ? 'starFill' : 'star', 18)}</button>
       <button class="icon-btn accent" data-connect="${esc(r.id)}" title="${t('book.connect')}">${icon('arrowRight', 20)}</button>`)).join('')}</div>
       <div style="margin-top:18px"><button class="btn btn-ghost" data-act="clear">${icon('trash', 18)} ${t('recent.clear')}</button></div>`
@@ -226,6 +237,7 @@ export function renderRecent(app) {
     if (store.favorite(r.id)) store.removeFavorite(r.id); else store.upsertFavorite({ id: r.id, alias: r.name, thumb: r.thumb });
     app.render();
   }));
+  el.querySelectorAll('[data-wake]').forEach((b) => b.addEventListener('click', () => wakeDialog(app, b.dataset.wake)));
   el.querySelector('[data-act="clear"]')?.addEventListener('click', () => { store.set({ recents: [] }); app.render(); });
   return el;
 }
@@ -288,7 +300,8 @@ export function renderSettings(app) {
       <div class="setting"><div class="setting-text"><b>${t('settings.quality')}</b></div>
         <div class="segmented" id="s-quality">${['speed', 'balanced', 'quality'].map((x) => `<button data-v="${x}" class="${s.quality === x ? 'on' : ''}">${t(`sess.q.${x}`)}</button>`).join('')}</div></div>
       <div class="setting"><div class="setting-text"><b>${t('settings.sounds')}</b></div>${sw('s-sounds', s.sounds)}</div>
-      ${isElectron ? `<div class="setting"><div class="setting-text"><b>${t('settings.keepAwake')}</b></div>${sw('s-awake', s.keepAwake)}</div>` : ''}
+      ${isElectron ? `<div class="setting"><div class="setting-text"><b>${t('settings.keepAwake')}</b></div>${sw('s-awake', s.keepAwake)}</div>
+      <div class="setting"><span style="color:var(--text-2)">${icon('sunrise', 20)}</span><div class="setting-text"><b>${t('settings.wakeRelay')}</b><small>${t('settings.wakeRelayHint')}</small></div>${sw('s-wakerelay', s.wakeRelay)}</div>` : ''}
     </div>
 
     ${canHost ? `<div class="settings-group">
@@ -353,6 +366,7 @@ export function renderSettings(app) {
   $('#s-glass').addEventListener('change', (e) => { store.set({ glass: e.target.checked }); app.applyTheme(); });
   $('#s-sounds').addEventListener('change', (e) => store.set({ sounds: e.target.checked }));
   $('#s-awake')?.addEventListener('change', (e) => store.set({ keepAwake: e.target.checked }));
+  $('#s-wakerelay')?.addEventListener('change', (e) => store.set({ wakeRelay: e.target.checked }));
   for (const p of Object.keys(PERM_ICONS)) {
     $(`#s-perm-${p}`)?.addEventListener('change', (e) => store.set((st) => ({ defaultPerms: { ...st.defaultPerms, [p]: e.target.checked }, unattended: { ...st.unattended, perms: { ...st.unattended.perms, [p]: e.target.checked } } })));
   }

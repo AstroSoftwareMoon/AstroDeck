@@ -1,5 +1,12 @@
 // Iconos de trazo propios (24x24). Uso: icon('home', 20)
 const P = {
+  printer: '<path d="M7 9V4h10v5"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/><path d="M17 12h.01"/>',
+  sunrise: '<path d="M4 17.5h16M7 17.5a5 5 0 0 1 10 0"/><path d="M12 4v4M5.2 9.2l1.6 1.6M18.8 9.2l-1.6 1.6M3 21h18"/><path d="m9.5 6 2.5-2.2L14.5 6"/>',
+  update: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/><path d="M12 8v5l3 1.8"/>',
+  android: '<path d="M6 10.5h12V18a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 18z"/><path d="M6.2 9a5.8 5.8 0 0 1 11.6 0z"/><path d="m8 4.5 1.3 2M16 4.5l-1.3 2M3.5 11v5M20.5 11v5M9.5 19.5V22M14.5 19.5V22"/>',
+  back: '<path d="M15 5 8 12l7 7"/>',
+  square: '<rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/>',
+  circle: '<circle cx="12" cy="12" r="7"/>',
   home: '<path d="M3 10.5 12 3.5l9 7V20a1 1 0 0 1-1 1h-5.2v-6.2H9.2V21H4a1 1 0 0 1-1-1z"/>',
   book: '<path d="M6 3.5h11.5A1.5 1.5 0 0 1 19 5v15.5H7a2 2 0 0 1-2-2V4.5a1 1 0 0 1 1-1z"/><path d="M5 18.5a2 2 0 0 1 2-2h12"/><circle cx="12" cy="9" r="2.2"/><path d="M8.6 14a3.6 3.6 0 0 1 6.8 0"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
