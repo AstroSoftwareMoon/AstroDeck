@@ -1,7 +1,7 @@
 {
   "name": "astrodeck",
   "productName": "AstroDeck",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Escritorio remoto P2P, cifrado de extremo a extremo, sin cuentas. Windows, macOS, Linux, Android y navegador.",
   "author": "AstroSoftwareMoon",
   "license": "GPL-3.0-or-later",
@@ -25,7 +25,8 @@
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",
-    "dbus-next": "^0.10.2"
+    "dbus-next": "^0.10.2",
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
     "@capacitor/android": "^8.0.0",
@@ -153,6 +154,14 @@
           "MimeType": "x-scheme-handler/astrodeck;"
         }
       }
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AstroSoftwareMoon",
+        "repo": "AstroDeck",
+        "releaseType": "release"
+      }
+    ]
   }
 }

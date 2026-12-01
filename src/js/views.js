@@ -8,6 +8,7 @@ import { randomB64, deriveKey } from './crypto.js';
 import { formatBytes } from './files.js';
 import QRCode from 'qrcode';
 import { wakeDialog, normalizeMac } from './wake.js';
+import { updates } from './updates.js';
 
 export const NAV = [
   { id: 'home', icon: 'home' },
@@ -347,6 +348,15 @@ export function renderSettings(app) {
     </div>` : ''}
 
     <div class="settings-group">
+      <div class="settings-head">${t('settings.updates')}</div>
+      <div class="setting"><span style="color:var(--text-2)">${icon('update', 20)}</span><div class="setting-text"><b>AstroDeck ${esc(updates.state.current)}</b><small id="s-upd-label">${esc(updates.label())}</small></div>
+        ${updates.actionLabel() ? `<button class="btn btn-primary btn-sm" id="s-upd-act">${updates.actionLabel()}</button>` : ''}
+        <button class="btn btn-ghost btn-sm" id="s-upd-check" ${updates.state.status === 'checking' || updates.state.status === 'dev' ? 'disabled' : ''}>${icon('refresh', 16)} ${t('upd.check')}</button></div>
+      ${isElectron && updates.state.mode === 'auto' ? `<div class="setting"><div class="setting-text"><b>${t('upd.auto')}</b><small>${t('upd.autoHint')}</small></div>${sw('s-upd-auto', s.autoUpdate)}</div>` : ''}
+      ${isElectron && updates.state.mode === 'notify' ? `<div class="setting"><div class="setting-text"><small>${t('upd.notifyHint')}</small></div></div>` : ''}
+    </div>
+
+    <div class="settings-group">
       <div class="settings-head">${t('settings.data')}</div>
       <div class="setting"><div class="setting-text"><b>${t('settings.reset')}</b><small>${t('settings.resetConfirm')}</small></div><button class="btn btn-danger btn-sm" id="s-reset">${icon('trash', 16)} ${t('settings.reset')}</button></div>
     </div>
@@ -378,6 +388,9 @@ export function renderSettings(app) {
   $('#s-awake')?.addEventListener('change', (e) => store.set({ keepAwake: e.target.checked }));
   $('#s-wakerelay')?.addEventListener('change', (e) => store.set({ wakeRelay: e.target.checked }));
   $('#s-a11y')?.addEventListener('click', () => platform.openControlSettings());
+  $('#s-upd-check')?.addEventListener('click', () => updates.check());
+  $('#s-upd-act')?.addEventListener('click', () => updates.act(app));
+  $('#s-upd-auto')?.addEventListener('change', (e) => updates.setAuto(e.target.checked));
   for (const p of Object.keys(PERM_ICONS)) {
     $(`#s-perm-${p}`)?.addEventListener('change', (e) => store.set((st) => ({ defaultPerms: { ...st.defaultPerms, [p]: e.target.checked }, unattended: { ...st.unattended, perms: { ...st.unattended.perms, [p]: e.target.checked } } })));
   }

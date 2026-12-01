@@ -10,6 +10,7 @@ import { NAV, renderHome, renderBook, renderRecent, renderTransfers, renderSetti
 import { isElectron, isCapacitor, isAndroidApp, canBeControlled, refreshControl, platform } from './platform.js';
 import { formatBytes } from './files.js';
 import { sendToPrint, receivePrintJob } from './print.js';
+import { updates, updateDialog } from './updates.js';
 import { App as CapApp } from '@capacitor/app';
 
 const VIEWS = { home: renderHome, book: renderBook, recent: renderRecent, transfers: renderTransfers, settings: renderSettings, privacy: renderPrivacy, about: renderAbout };
@@ -46,6 +47,8 @@ class App {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
     if (isCapacitor) this._wireAndroid();
+    updates.on('state', () => { this.renderUpdatePill(); if (this.view === 'settings' && !this.sessions.visible) this.render(false); });
+    updates.start();
     window.__astrodeck = this; // útil para depurar y para las pruebas automáticas
   }
 
@@ -101,6 +104,7 @@ class App {
       ${icon('monitor', 22)}
       <input class="connect-input" id="top-connect" inputmode="numeric" autocomplete="off" placeholder="${t('top.placeholder')}" maxlength="11" />
       <div class="top-actions">
+        <button class="btn btn-ghost upd-pill" id="top-update" hidden></button>
         <button class="btn btn-ghost sess-pill" id="top-sessions" hidden></button>
         <button class="btn btn-primary" id="top-go">${t('top.connect')} ${icon('arrowRight', 18)}</button>
       </div>`;
@@ -108,6 +112,8 @@ class App {
     bindIdInput(input, () => this.connect(cleanId(input.value)));
     $('#top-go').addEventListener('click', () => this.connect(cleanId(input.value)));
     $('#top-sessions').addEventListener('click', () => this.sessions.restore());
+    $('#top-update').addEventListener('click', () => updateDialog(this));
+    this.renderUpdatePill();
     this.renderStatus();
     this.renderSessionsPill();
     this.render();
@@ -120,6 +126,16 @@ class App {
     pill.dataset.s = st;
     pill.innerHTML = `<span class="status-dot"></span><span>${t(`status.${st}`)}</span>${st === 'offline' ? `<button id="retry">${t('status.retry')}</button>` : ''}`;
     pill.querySelector('#retry')?.addEventListener('click', () => this.signal.retryNow());
+  }
+
+  /** Aviso de nueva versión en la barra superior. */
+  renderUpdatePill() {
+    const b = $('#top-update');
+    if (!b) return;
+    const st = updates.state;
+    const show = (st.status === 'available' || st.status === 'ready' || st.status === 'downloading') && st.version;
+    b.hidden = !show;
+    if (show) b.innerHTML = `${icon('update', 18)} <span>${st.status === 'downloading' ? `${st.progress || 0}%` : st.status === 'ready' ? t('upd.restart') : `v${esc(st.version)}`}</span>`;
   }
 
   /** Botón "volver a mis sesiones" cuando están minimizadas. */

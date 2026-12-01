@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// La versión sale de package.json (una sola fuente para escritorio, web y Android).
+def pkg = new groovy.json.JsonSlurper().parse(file("../../package.json"))
+def semver = pkg.version.tokenize('.-')
+def astroVersionCode = semver[0].toInteger() * 10000 + semver[1].toInteger() * 100 + semver[2].toInteger()
+
 android {
     namespace = "com.astrosoftwaremoon.astrodeck"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +12,8 @@ android {
         applicationId "com.astrosoftwaremoon.astrodeck"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode astroVersionCode
+        versionName pkg.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

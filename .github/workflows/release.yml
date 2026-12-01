@@ -76,6 +76,8 @@ jobs:
             release/*.zip
             release/*.AppImage
             release/*.deb
+            release/latest*.yml
+            release/*.blockmap
 
   android:
     name: Android

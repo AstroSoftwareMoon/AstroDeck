@@ -9,6 +9,7 @@ const os = require('node:os');
 const input = require('./input.cjs');
 const wol = require('./wol.cjs');
 const printing = require('./printing.cjs');
+const updater = require('./updater.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -297,6 +298,12 @@ function wireIpc() {
     if (which === 'accessibility') systemPreferences.isTrustedAccessibilityClient(true);
     else shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
   });
+  // Actualizaciones
+  ipcMain.handle('update-state', () => updater.getState());
+  ipcMain.handle('update-check', () => updater.check());
+  ipcMain.on('update-download', () => updater.download());
+  ipcMain.on('update-install', () => updater.install(() => { quitting = true; input.releaseAll(); }));
+  ipcMain.on('update-auto', (_e, on) => updater.setAuto(on));
   ipcMain.handle('autostart-get', () => app.getLoginItemSettings().openAtLogin);
   ipcMain.on('autostart-set', (_e, on) => app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: true, args: ['--hidden'] }));
 }
@@ -314,6 +321,7 @@ app.whenReady().then(async () => {
   wireIpc();
   createWindow();
   createTray();
+  updater.init({ onState: (st) => { if (win && !win.isDestroyed()) win.webContents.send('update-state', st); } });
   const link = process.argv.find((a) => a.startsWith('astrodeck://'));
   if (link) handleLink(link);
 });

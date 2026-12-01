@@ -44,6 +44,12 @@ contextBridge.exposeInMainWorld('astrodeck', {
   systemPermissions: () => ipcRenderer.invoke('system-permissions'),
   requestPermission: (which) => ipcRenderer.send('request-permission', which),
   getAutostart: () => ipcRenderer.invoke('autostart-get'),
+  updateState: () => ipcRenderer.invoke('update-state'),
+  updateCheck: () => ipcRenderer.invoke('update-check'),
+  updateDownload: () => ipcRenderer.send('update-download'),
+  updateInstall: () => ipcRenderer.send('update-install'),
+  updateAuto: (on) => ipcRenderer.send('update-auto', !!on),
+  onUpdateState: (cb) => ipcRenderer.on('update-state', (_e, st) => cb(st)),
   setAutostart: (on) => ipcRenderer.send('autostart-set', !!on),
 });
 

@@ -565,3 +565,9 @@ select.field { padding-right: 30px; }
 .hint-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: var(--grad-soft); color: var(--text-2); font-size: 13.5px; }
 .hint-row span { flex: 1; }
 button.chip { cursor: pointer; }
+.upd-pill { gap: 6px; color: var(--accent); }
+.upd-notes { white-space: pre-wrap; max-height: 220px; overflow: auto; font: 13px/1.5 var(--font, inherit); color: var(--text-2); background: var(--surface-2); border-radius: 14px; padding: 12px 14px; margin: 12px 0 0; }
+@media (max-width: 860px) { .upd-pill > span { display: none; } }
+/* Los avisos no se pueden pulsar: nunca deben tapar botones (p. ej. el dock de pestañas). */
+.toasts, .toast { pointer-events: none; }
+.in-session .toasts { bottom: calc(78px + var(--safe-b)); }

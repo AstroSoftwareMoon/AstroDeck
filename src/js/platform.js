@@ -215,7 +215,7 @@ export const platform = {
   requestPermission(which) { if (isElectron) native.requestPermission(which); },
   async getAutostart() { return isElectron ? native.getAutostart() : false; },
   setAutostart(on) { if (isElectron) native.setAutostart(on); },
-  version() { return isElectron ? native.version : (globalThis.__APP_VERSION__ || '1.0.0'); },
+  version() { return isElectron ? native.version : (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0'); },
 };
 
 function printInBrowser(blob, name) {
