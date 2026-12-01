@@ -4,60 +4,20 @@
 //   npm run build:web && npm run e2e            (SHOTS=1 guarda capturas en docs/media)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-import http from 'node:http';
+import { root, log, assert, serveDist, seed } from './lib.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SIGNAL_PORT = 9123;
 const WEB_PORT = 4321;
 const SHOTS = process.env.SHOTS === '1';
 const shotDir = path.join(root, 'docs/media');
 
-function log(...a) { console.log('•', ...a); }
-function assert(cond, msg) { if (!cond) throw new Error(`FALLO: ${msg}`); log('ok -', msg); }
-
-function serveDist(port = WEB_PORT) {
-  const dist = path.join(root, 'dist');
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-  return new Promise((res) => {
-    const srv = http.createServer((req, rsp) => {
-      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-      if (p.endsWith('/')) p += 'index.html';
-      const f = path.join(dist, path.normalize(p));
-      if (!f.startsWith(dist) || !fs.existsSync(f)) { rsp.writeHead(404); return rsp.end(); }
-      rsp.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-      fs.createReadStream(f).pipe(rsp);
-    }).listen(port, '127.0.0.1', () => res(srv));
-  });
-}
-
-function seed(id, name, lang = 'es') {
-  return {
-    id, name, lang, theme: 'dark', accent: 'luna', glass: true, quality: 'quality', sounds: false, keepAwake: true, touchMode: 'trackpad',
-    server: { mode: 'custom', host: '127.0.0.1', port: SIGNAL_PORT, path: '/', secure: false, key: 'peerjs' },
-    turn: { urls: '', username: '', credential: '' },
-    unattended: { enabled: false, salt: null, key: null, perms: { control: true, clipboard: true, files: true, audio: false, draw: true } },
-    defaultPerms: { control: true, clipboard: true, files: true, audio: false, draw: true },
-    favorites: name === 'Portátil de Ana' ? [
-      { id: '111222333', alias: 'Oficina', color: '#6A00FF', addedAt: Date.now() },
-      { id: '444555666', alias: 'PC de mamá', color: '#00D69A', addedAt: Date.now() },
-      { id: '777888999', alias: 'Servidor casa', color: '#FFB020', addedAt: Date.now() },
-    ] : [],
-    recents: name === 'Portátil de Ana' ? [
-      { id: '444555666', name: 'PC de mamá', dir: 'out', at: Date.now() - 3600e3 * 5, duration: 1260e3 },
-      { id: '111222333', name: 'Oficina', dir: 'out', at: Date.now() - 86400e3, duration: 3200e3 },
-    ] : [],
-    transfers: [],
-  };
-}
-
 async function main() {
   const server = spawn(process.execPath, [path.join(root, 'server/index.js')], { env: { ...process.env, PORT: String(SIGNAL_PORT), HOST: '127.0.0.1' }, stdio: 'inherit' });
-  const web = await serveDist();
+  const web = await serveDist(WEB_PORT);
   const web2 = await serveDist(WEB_PORT + 1); // segundo origen = segundo anfitrión con su propio almacenamiento
   await new Promise((r) => setTimeout(r, 800));
   const browser = await chromium.launch({

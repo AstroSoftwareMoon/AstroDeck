@@ -128,7 +128,11 @@ export class SessionView {
     this.video = h(`<video autoplay playsinline></video>`);
     this.video.srcObject = stream;
     this._applyMute();
-    this.video.play().catch(() => { this.video.muted = true; this.userMuted = true; this.video.play().catch(() => {}); this._renderBar(); });
+    const video = this.video;
+    video.play().catch(() => {
+      if (this.video !== video) return; // la sesión ya se cerró
+      video.muted = true; this.userMuted = true; video.play().catch(() => {}); this._renderBar();
+    });
     this.inkCanvas = h(`<canvas class="draw-layer"></canvas>`);
     this.ink = new Ink(this.inkCanvas);
     this.touchCursor = h(`<div class="touch-cursor" hidden></div>`);
@@ -177,6 +181,7 @@ export class SessionView {
     if (!this.bar || !s) return;
     const fav = store.favorite(s.remoteId);
     const touch = isTouch;
+    const android = s.remoteOs === 'Android';
     const btn = (act, ic, title, extra = '') => `<button class="icon-btn ${extra}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}">${icon(ic, 20)}</button>`;
     this.bar.innerHTML = `
       <div class="sess-who">
@@ -189,8 +194,9 @@ export class SessionView {
         ${btn('quality', 'gauge', t('sess.quality'))}
         ${touch ? '' : btn('fit', this.fill ? 'shrink' : 'fit', this.fill ? t('sess.fit') : t('sess.fill'), this.fill ? 'on' : '')}
         ${s.screens?.length > 1 ? btn('screens', 'layers', t('sess.screens')) : ''}
-        ${s.perms.control && !touch ? btn('keys', 'keyboard', t('sess.keys')) : ''}
-        ${touch && s.perms.control ? btn('touchmode', store.get().touchMode === 'direct' ? 'hand' : 'mouse', t('sess.mouse')) : ''}
+        ${android && s.perms.control ? `${btn('a-back', 'back', t('android.back'))}${btn('a-home', 'circle', t('android.home'))}${btn('a-recents', 'square', t('android.recents'))}` : ''}
+        ${s.perms.control && !touch && !android ? btn('keys', 'keyboard', t('sess.keys')) : ''}
+        ${touch && s.perms.control && !android ? btn('touchmode', store.get().touchMode === 'direct' ? 'hand' : 'mouse', t('sess.mouse')) : ''}
         ${touch && s.perms.control ? btn('softkbd', 'keyboard', t('sess.keyboard'), this.keysBar ? 'on' : '') : ''}
         ${s.perms.draw ? btn('draw', 'pen', t('sess.draw'), this.drawMode ? 'on' : '') : ''}
         ${s.perms.clipboard ? btn('clip', 'clipboard', t('sess.clipboard')) : ''}
@@ -209,6 +215,8 @@ export class SessionView {
       ${btn('bye', 'power', t('sess.disconnect'), 'disc')}`;
     this.bar.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this._action(b.dataset.act, b); }));
     this.stage.classList.toggle('control', !!s.perms.control && !isTouch && !this.drawMode);
+    // Android no dibuja puntero en la imagen: mostramos el nuestro.
+    this.stage.classList.toggle('show-cursor', android);
     this.stage.classList.toggle('draw', !!this.drawMode);
   }
 
@@ -274,6 +282,9 @@ export class SessionView {
         break;
       }
       case 'softkbd': this._toggleKeysBar(); break;
+      case 'a-back': this.viewer.input({ t: 'combo', keys: ['android_back'] }); break;
+      case 'a-home': this.viewer.input({ t: 'combo', keys: ['android_home'] }); break;
+      case 'a-recents': this.viewer.input({ t: 'combo', keys: ['android_recents'] }); break;
       case 'draw':
         this.drawMode = !this.drawMode;
         this._renderBar();
@@ -471,7 +482,7 @@ export class SessionView {
     let g = null; let lastTap = 0; let longTimer = 0;
     const sens = 1.6;
     const viewer = this.viewer;
-    const mode = () => store.get().touchMode;
+    const mode = () => this._touchMode();
     const click = (b, x, y) => { viewer.input({ t: 'mm', x, y }); viewer.input({ t: 'md', b, x, y }); viewer.input({ t: 'mu', b, x, y }); };
     const applyZoom = () => {
       const { z, x, y } = this.zoom;
@@ -597,9 +608,12 @@ export class SessionView {
     if (end) this.tstroke = null;
   }
 
+  /** Con un Android al otro lado se toca directamente (como en el propio móvil). */
+  _touchMode() { return this.viewer.s?.remoteOs === 'Android' ? 'direct' : store.get().touchMode; }
+
   _placeTouchCursor() {
     if (!this.touchCursor) return;
-    const show = isTouch && store.get().touchMode === 'trackpad' && !!this.viewer.s?.perms.control && !this.drawMode;
+    const show = isTouch && this._touchMode() === 'trackpad' && !!this.viewer.s?.perms.control && !this.drawMode;
     this.touchCursor.hidden = !show;
     if (!show) return;
     const r = this._contentRect();

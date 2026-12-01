@@ -4,4 +4,10 @@
     <string name="title_activity_main">AstroDeck</string>
     <string name="package_name">com.astrosoftwaremoon.astrodeck</string>
     <string name="custom_url_scheme">com.astrosoftwaremoon.astrodeck</string>
+    <string name="share_channel">Compartir pantalla</string>
+    <string name="share_title">AstroDeck está compartiendo tu pantalla</string>
+    <string name="share_text">Toca «Detener» para dejar de compartir cuando quieras.</string>
+    <string name="share_stop">Detener</string>
+    <string name="control_label">AstroDeck · control remoto</string>
+    <string name="control_description">Permite que la persona a la que das acceso en una sesión de AstroDeck toque, deslice y escriba en este dispositivo. Solo actúa durante una sesión aceptada por ti y con el permiso de control activado. AstroDeck no lee ni guarda el contenido de la pantalla con este servicio.</string>
 </resources>

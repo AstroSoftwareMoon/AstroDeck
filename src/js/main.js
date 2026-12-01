@@ -7,7 +7,7 @@ import { Signal } from './net.js';
 import { HostController } from './host.js';
 import { SessionManager } from './sessions.js';
 import { NAV, renderHome, renderBook, renderRecent, renderTransfers, renderSettings, renderPrivacy, renderAbout, bindIdInput } from './views.js';
-import { isElectron, isCapacitor, canBeControlled, platform } from './platform.js';
+import { isElectron, isCapacitor, isAndroidApp, canBeControlled, refreshControl, platform } from './platform.js';
 import { formatBytes } from './files.js';
 import { sendToPrint, receivePrintJob } from './print.js';
 import { App as CapApp } from '@capacitor/app';
@@ -57,6 +57,13 @@ class App {
       const m = /(\d{9})/.exec(url || '');
       if (m) location.hash = `connect=${m[1]}`;
     });
+    // Al volver a la app (p. ej. tras activar el control en Accesibilidad) se actualiza la interfaz.
+    App.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) return;
+      const before = canBeControlled;
+      refreshControl().then((now) => { if (now !== before && !this.sessions.visible) this.render(false); });
+    });
+    refreshControl().then((on) => { if (on) this.render(false); });
     // Botón atrás: cierra lo abierto antes de salir.
     App.addListener('backButton', () => {
       const back = document.querySelector('.modal-backdrop');
@@ -207,12 +214,14 @@ class App {
         ${Object.keys(PERM_ICONS).map((p) => `<label class="perm">${icon(PERM_ICONS[p], 20)}<span class="lbl">${t(`perm.${p}`)}</span>
           <span class="switch"><input type="checkbox" data-perm="${p}" ${perms[p] ? 'checked' : ''} ${p === 'control' && !canBeControlled ? 'disabled' : ''}/><span></span></span></label>`).join('')}
       </div>
+      ${isAndroidApp && !canBeControlled ? `<div class="hint-row">${icon('hand', 18)}<span>${t('android.controlOffHint')}</span><button class="btn btn-ghost btn-sm" data-a11y>${t('android.enable')}</button></div>` : ''}
       <div class="countdown"><i></i></div>
       <div class="tiny" data-left style="margin-top:6px">${t('req.autoReject', { s: TIMEOUT })}</div>
       <div class="modal-actions">
         <button class="btn btn-ghost" data-reject>${icon('x', 18)} ${t('req.reject')}</button>
         <button class="btn btn-primary" data-accept autofocus>${icon('check', 18)} ${t('req.accept')}</button>
       </div>`, { dismissable: false, onClose: (v) => { clearInterval(tick); if (!v && this.host.pending === req) this.host.reject(req); } });
+    m.el.querySelector('[data-a11y]')?.addEventListener('click', () => platform.openControlSettings());
     this.requestModal = m;
     const bar = m.el.querySelector('.countdown i');
     const started = Date.now();

@@ -21,7 +21,7 @@
     "android:sync": "npm run build:web && cap sync android",
     "site": "node scripts/build-site.mjs",
     "test": "node --test tests/unit/*.test.mjs",
-    "e2e": "node tests/e2e/session.mjs"
+    "e2e": "node tests/e2e/session.mjs && node tests/e2e/android.mjs"
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",

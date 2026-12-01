@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="share_channel">Screen sharing</string>
+    <string name="share_title">AstroDeck is sharing your screen</string>
+    <string name="share_text">Tap “Stop” to stop sharing at any time.</string>
+    <string name="share_stop">Stop</string>
+    <string name="control_label">AstroDeck · remote control</string>
+    <string name="control_description">Lets the person you grant access in an AstroDeck session tap, swipe and type on this device. It only acts during a session you accepted with control permission turned on. AstroDeck does not read or store screen content with this service.</string>
+</resources>

@@ -1,7 +1,7 @@
 // Lado anfitrión: alguien quiere ver/controlar ESTE dispositivo.
 import { Emitter, astroIdOf, applyQuality } from './net.js';
 import { randomB64, proof, safeEqual, moonCode } from './crypto.js';
-import { platform, canHost, canBeControlled, osName } from './platform.js';
+import { platform, canHost, canBeControlled, osName, refreshControl } from './platform.js';
 import { FileChannel } from './files.js';
 import { store } from './store.js';
 import { handleWakeRelay } from './wake.js';
@@ -32,8 +32,9 @@ export class HostController extends Emitter {
     if (conn.label === 'wol') { handleWakeRelay(conn); return; }
     if (conn.label !== 'ctrl') { conn.on('open', () => conn.close()); return; }
 
-    conn.on('open', () => {
+    conn.on('open', async () => {
       if (!canHost) return this._deny(conn, 'unsupported');
+      await refreshControl();
       // El mismo equipo vuelve a llamar (p. ej. reintento tras un fallo de red): sustituye a su petición anterior.
       const old = this.pending;
       if (old && old.remoteId === remoteId) {
@@ -128,7 +129,8 @@ export class HostController extends Emitter {
     let screens = [];
     try {
       screens = await platform.listScreens();
-      stream = await platform.captureScreen({ screenId: screens[0]?.id, audio: !!perms.audio });
+      perms = { ...perms, control: perms.control && (await refreshControl()) };
+      stream = await platform.captureScreen({ screenId: screens[0]?.id, audio: !!perms.audio, preset: store.get().quality });
     } catch (e) {
       console.warn('captura', e);
       this._deny(req.conn, 'media');
@@ -197,6 +199,7 @@ export class HostController extends Emitter {
       case 'quality':
         s.quality = QUALITY_KEYS.has(msg.preset) ? msg.preset : 'balanced';
         applyQuality(s.call?.peerConnection, s.quality);
+        platform.setCaptureQuality(s.quality);
         break;
       case 'screen':
         this._switchScreen(s, msg.id);

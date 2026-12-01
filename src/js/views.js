@@ -3,7 +3,7 @@ import { icon, logoSvg } from './icons.js';
 import { t, setLang, languages } from './i18n.js';
 import { store, formatId, cleanId, isValidId, pickColor, randomId } from './store.js';
 import { esc, h, toast, modal, confirmDialog, initials, timeAgo, duration } from './ui.js';
-import { canHost, canBeControlled, isElectron, kind, platform } from './platform.js';
+import { canHost, canBeControlled, isElectron, isAndroidApp, kind, platform } from './platform.js';
 import { randomB64, deriveKey } from './crypto.js';
 import { formatBytes } from './files.js';
 import QRCode from 'qrcode';
@@ -58,7 +58,9 @@ export function renderHome(app) {
   const hostChip = !canHost
     ? `<span class="chip">${icon('phone', 16)} ${t('home.viewOnly')}</span>`
     : !canBeControlled
-      ? `<span class="chip">${icon('eye', 16)} ${t('home.webHost')}</span>`
+      ? isAndroidApp
+        ? `<button class="chip" data-act="a11y">${icon('hand', 16)} ${t('android.controlOff')}</button>`
+        : `<span class="chip">${icon('eye', 16)} ${t('home.webHost')}</span>`
       : u.enabled && u.key
         ? `<span class="chip accent">${icon('lock', 16)} ${t('home.unattendedOn')}</span>`
         : `<span class="chip ok">${icon('shield', 16)} ${t('home.unattendedOff')}</span>`;
@@ -128,6 +130,7 @@ export function renderHome(app) {
   });
   el.querySelector('[data-act="qr"]').addEventListener('click', () => showQr(s.id));
   el.querySelector('[data-act="add-fav"]').addEventListener('click', () => editFavorite(app));
+  el.querySelector('[data-act="a11y"]')?.addEventListener('click', () => platform.openControlSettings());
   return el;
 }
 
@@ -331,6 +334,13 @@ export function renderSettings(app) {
       <div class="setting"><div class="setting-text"></div><button class="btn btn-primary btn-sm" id="s-net-apply">${icon('refresh', 16)} ${t('settings.apply')}</button></div>
     </div>
 
+    ${isAndroidApp ? `<div class="settings-group">
+      <div class="settings-head">${t('android.title')}</div>
+      <div class="setting"><span style="color:var(--text-2)">${icon('monitor', 20)}</span><div class="setting-text"><b>${t('android.share')}</b><small>${t('android.shareHint')}</small></div><span class="chip ok">${icon('check', 16)} ${t('settings.permOk')}</span></div>
+      <div class="setting"><span style="color:var(--text-2)">${icon('hand', 20)}</span><div class="setting-text"><b>${t('android.control')}</b><small>${t('android.controlHint')}</small></div>
+        ${canBeControlled ? `<span class="chip ok">${icon('check', 16)} ${t('settings.permOk')}</span>` : `<button class="btn btn-primary btn-sm" id="s-a11y">${t('android.enable')}</button>`}</div>
+    </div>` : ''}
+
     ${isElectron ? `<div class="settings-group" id="s-system">
       <div class="settings-head">${t('settings.system')}</div>
       <div class="setting"><div class="setting-text"><b>${t('settings.autostart')}</b></div>${sw('s-auto', false)}</div>
@@ -367,6 +377,7 @@ export function renderSettings(app) {
   $('#s-sounds').addEventListener('change', (e) => store.set({ sounds: e.target.checked }));
   $('#s-awake')?.addEventListener('change', (e) => store.set({ keepAwake: e.target.checked }));
   $('#s-wakerelay')?.addEventListener('change', (e) => store.set({ wakeRelay: e.target.checked }));
+  $('#s-a11y')?.addEventListener('click', () => platform.openControlSettings());
   for (const p of Object.keys(PERM_ICONS)) {
     $(`#s-perm-${p}`)?.addEventListener('change', (e) => store.set((st) => ({ defaultPerms: { ...st.defaultPerms, [p]: e.target.checked }, unattended: { ...st.unattended, perms: { ...st.unattended.perms, [p]: e.target.checked } } })));
   }
