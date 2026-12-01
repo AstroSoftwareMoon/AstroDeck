@@ -1,5 +1,7 @@
 // Inyección de ratón y teclado en el equipo anfitrión (solo con permiso de control activo).
-const { screen } = require('electron');
+const { screen, app } = require('electron');
+const path = require('node:path');
+const { PortalInput, isWaylandSession } = require('./wayland.cjs');
 
 let robot = null;
 try {
@@ -10,8 +12,38 @@ try {
   console.warn('[AstroDeck] control remoto no disponible:', e.message);
 }
 
-const isWayland = process.platform === 'linux' && (process.env.XDG_SESSION_TYPE === 'wayland' && !process.env.DISPLAY);
-const available = !!robot && !isWayland;
+// En Wayland el control va por el portal de escritorio remoto del sistema; en el resto, robotjs.
+const isWayland = isWaylandSession();
+let portal = null;
+let portalOk = false;
+let available = !!robot && !isWayland;
+
+/** Se llama al arrancar: comprueba si hay portal de control en Wayland. */
+async function init() {
+  if (!isWayland) return available;
+  try {
+    portal = new PortalInput({ tokenFile: path.join(app.getPath('userData'), 'wayland-remote-desktop.token') });
+    portalOk = await portal.probe();
+  } catch (e) {
+    console.warn('[AstroDeck] portal no disponible:', e.message);
+    portalOk = false;
+  }
+  // Sin portal, robotjs aún sirve para ventanas de XWayland.
+  available = portalOk || (!!robot && !!process.env.DISPLAY);
+  return available;
+}
+
+/** Abre o cierra el permiso de control del sistema (Wayland muestra su propio aviso la primera vez). */
+async function prepare(on) {
+  if (!portalOk) return true;
+  if (on) {
+    const ok = await portal.start();
+    if (ok && display) portal.setDisplay(display.bounds);
+    return ok;
+  }
+  await portal.stop();
+  return true;
+}
 
 const CODE_MAP = {
   Enter: 'enter', NumpadEnter: 'enter', Backspace: 'backspace', Tab: 'tab', Escape: 'escape', Space: 'space', Delete: 'delete', Insert: 'insert',
@@ -46,6 +78,7 @@ let scrollRest = { x: 0, y: 0 };
 function setDisplay(displayId) {
   const all = screen.getAllDisplays();
   display = all.find((d) => String(d.id) === String(displayId)) || screen.getPrimaryDisplay();
+  portal?.setDisplay(display.bounds);
   return display;
 }
 
@@ -78,6 +111,7 @@ function scroll(dx, dy) {
 
 function handle(msg) {
   if (!available || !msg || typeof msg !== 'object') return;
+  if (portalOk) { portal.handle(msg, keyName); return; }
   try {
     switch (msg.t) {
       case 'mm': { const p = toPoint(msg.x, msg.y); robot.moveMouse(p.x, p.y); break; }
@@ -121,10 +155,15 @@ function handle(msg) {
 /** Suelta todo lo que siga pulsado (al terminar la sesión o retirar el permiso). */
 function releaseAll() {
   if (!available) return;
+  if (portalOk) { portal.releaseAll(); return; }
   for (const k of heldKeys) { try { robot.keyToggle(k, 'up'); } catch { /* */ } }
   for (const b of heldButtons) { try { robot.mouseToggle('up', b); } catch { /* */ } }
   heldKeys.clear();
   heldButtons.clear();
 }
 
-module.exports = { available, handle, setDisplay, currentDisplay, releaseAll, keyName };
+module.exports = {
+  get available() { return available; },
+  get backend() { return portalOk ? 'wayland-portal' : robot ? 'robotjs' : 'none'; },
+  init, prepare, handle, setDisplay, currentDisplay, releaseAll, keyName,
+};

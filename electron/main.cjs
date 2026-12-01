@@ -26,6 +26,8 @@ let pendingLink = null;
 let toldAboutTray = false;
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+// Wayland: captura de pantalla por PipeWire (a través del portal del sistema).
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
 
 app.setAppUserModelId('com.astrosoftwaremoon.astrodeck');
 if (process.defaultApp) app.setAsDefaultProtocolClient('astrodeck', process.execPath, [path.resolve(process.argv[1] || '.')]);
@@ -203,7 +205,7 @@ let sinkSeq = 0;
 
 function wireIpc() {
   ipcMain.on('init', (e) => {
-    e.returnValue = { os: osLabel(), version: app.getVersion(), inputAvailable: input.available, platform: process.platform, hostname: os.hostname() };
+    e.returnValue = { os: osLabel(), version: app.getVersion(), inputAvailable: input.available, inputBackend: input.backend, platform: process.platform, hostname: os.hostname() };
   });
   ipcMain.handle('screens', () => listScreens());
   ipcMain.handle('select-screen', (_e, screenId, audio) => { pendingCapture = { screenId, audio: !!audio }; return true; });
@@ -222,7 +224,11 @@ function wireIpc() {
     const send = () => o.webContents.send('ink', msg);
     if (o.webContents.isLoading()) o.webContents.once('did-finish-load', send); else send();
   });
-  ipcMain.on('indicator', (_e, state) => { showIndicator(state); if (!state) input.releaseAll(); });
+  ipcMain.on('indicator', (_e, state) => {
+    showIndicator(state);
+    if (!state) input.releaseAll();
+    input.prepare(!!state?.control).catch(() => {});
+  });
   ipcMain.on('indicator-stop', () => { win?.webContents.send('indicator-stop'); });
   ipcMain.on('keep-awake', (_e, on) => {
     if (on && awakeId == null) awakeId = powerSaveBlocker.start('prevent-display-sleep');
@@ -301,8 +307,9 @@ app.on('second-instance', (_e, argv) => {
 });
 app.on('open-url', (e, url) => { e.preventDefault(); handleLink(url); });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (process.platform === 'darwin' && app.dock) app.dock.setIcon(path.join(__dirname, 'assets', 'icon.png'));
+  await Promise.race([input.init(), new Promise((r) => setTimeout(r, 2500))]);
   setupCapture();
   wireIpc();
   createWindow();

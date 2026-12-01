@@ -24,7 +24,8 @@
     "e2e": "node tests/e2e/session.mjs"
   },
   "dependencies": {
-    "@jitsi/robotjs": "0.6.24"
+    "@jitsi/robotjs": "0.6.24",
+    "dbus-next": "^0.10.2"
   },
   "devDependencies": {
     "@capacitor/android": "^8.0.0",
