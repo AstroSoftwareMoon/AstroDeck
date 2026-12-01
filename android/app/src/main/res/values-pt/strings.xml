@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="share_channel">Compartilhamento de tela</string>
+    <string name="share_title">O AstroDeck está compartilhando sua tela</string>
+    <string name="share_text">Toque em “Parar” para deixar de compartilhar a qualquer momento.</string>
+    <string name="share_stop">Parar</string>
+    <string name="control_label">AstroDeck · controle remoto</string>
+    <string name="control_description">Permite que a pessoa a quem você der acesso numa sessão do AstroDeck toque, deslize e digite neste dispositivo. Só atua durante uma sessão que você aceitou com a permissão de controle ativada. O AstroDeck não lê nem guarda o conteúdo da tela com este serviço.</string>
+</resources>

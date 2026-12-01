@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="share_channel">Condivisione schermo</string>
+    <string name="share_title">AstroDeck sta condividendo il tuo schermo</string>
+    <string name="share_text">Tocca «Interrompi» per smettere di condividere in qualsiasi momento.</string>
+    <string name="share_stop">Interrompi</string>
+    <string name="control_label">AstroDeck · controllo remoto</string>
+    <string name="control_description">Permette alla persona a cui dai accesso in una sessione AstroDeck di toccare, scorrere e scrivere su questo dispositivo. Agisce solo durante una sessione che hai accettato con l\'autorizzazione al controllo attiva. AstroDeck non legge né salva il contenuto dello schermo con questo servizio.</string>
+</resources>

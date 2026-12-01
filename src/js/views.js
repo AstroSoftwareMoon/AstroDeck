@@ -113,7 +113,7 @@ export function renderHome(app) {
 
     <h2 class="section">${icon('sparkle', 24)} ${t('home.features')}</h2>
     <div class="features">
-      ${[['lock', 'p2p'], ['layers', 'tabs'], ['upload', 'files'], ['printer', 'print'], ['pen', 'draw'], ['moon', 'verify'], ['phone', 'mobile'], ['sunrise', 'wake'], ['record', 'record']]
+      ${[['lock', 'p2p'], ['layers', 'tabs'], ['upload', 'files'], ['printer', 'print'], ['pen', 'draw'], ['moon', 'verify'], ['phone', 'mobile'], ['android', 'android'], ['sunrise', 'wake'], ['record', 'record']]
         .map(([ic, k]) => `<div class="feature"><div class="f-ico">${icon(ic, 22)}</div><b>${t(`feat.${k}`)}</b><p>${t(`feat.${k}.d`)}</p></div>`).join('')}
     </div>
   </div>`);

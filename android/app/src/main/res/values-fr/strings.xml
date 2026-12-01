@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="share_channel">Partage d\'écran</string>
+    <string name="share_title">AstroDeck partage votre écran</string>
+    <string name="share_text">Touchez « Arrêter » pour cesser le partage à tout moment.</string>
+    <string name="share_stop">Arrêter</string>
+    <string name="control_label">AstroDeck · contrôle à distance</string>
+    <string name="control_description">Permet à la personne à qui vous donnez accès dans une session AstroDeck de toucher, balayer et écrire sur cet appareil. Il n\'agit que pendant une session que vous avez acceptée avec l\'autorisation de contrôle activée. AstroDeck ne lit ni n\'enregistre le contenu de l\'écran avec ce service.</string>
+</resources>

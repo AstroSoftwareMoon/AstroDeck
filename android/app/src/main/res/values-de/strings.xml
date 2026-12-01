@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="share_channel">Bildschirmfreigabe</string>
+    <string name="share_title">AstroDeck teilt deinen Bildschirm</string>
+    <string name="share_text">Tippe auf „Stoppen“, um die Freigabe jederzeit zu beenden.</string>
+    <string name="share_stop">Stoppen</string>
+    <string name="control_label">AstroDeck · Fernsteuerung</string>
+    <string name="control_description">Erlaubt der Person, der du in einer AstroDeck-Sitzung Zugriff gibst, auf diesem Gerät zu tippen, zu wischen und zu schreiben. Der Dienst handelt nur während einer Sitzung, die du mit aktivierter Steuerungsberechtigung angenommen hast. AstroDeck liest oder speichert mit diesem Dienst keine Bildschirminhalte.</string>
+</resources>
