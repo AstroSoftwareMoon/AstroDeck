@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('astrodeck', {
   updateCheck: () => ipcRenderer.invoke('update-check'),
   updateDownload: () => ipcRenderer.send('update-download'),
   updateInstall: () => ipcRenderer.send('update-install'),
+  captureCompat: () => ipcRenderer.invoke('capture-compat-get'),
+  setCaptureCompat: (on) => ipcRenderer.send('capture-compat-set', !!on),
   updateAuto: (on) => ipcRenderer.send('update-auto', !!on),
   onUpdateState: (cb) => ipcRenderer.on('update-state', (_e, st) => cb(st)),
   setAutostart: (on) => ipcRenderer.send('autostart-set', !!on),

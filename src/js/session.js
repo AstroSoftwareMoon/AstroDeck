@@ -7,6 +7,7 @@ import { isTouch, platform } from './platform.js';
 import { Ink } from './ink.js';
 import { formatBytes } from './files.js';
 import { sendToPrint, receivePrintJob } from './print.js';
+import { inboundVideo, frameBrightness, classify } from './videocheck.js';
 
 const MOD_CODES = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight']);
 const INK_COLORS = ['#FF0A9C', '#00E0A4', '#FFD60A', '#00B2FF', '#FFFFFF'];
@@ -35,6 +36,7 @@ export class SessionView {
     viewer.on('files-denied', () => toast(t('files.denied'), 'err'));
     viewer.on('print', (item) => receivePrintJob(item, viewer.s?.remoteName || formatId(this.remoteId)));
     viewer.on('ended', (reason, s) => this._onEnded(reason, s));
+    viewer.on('warn', (reason) => { if (reason === 'capture-black') this._videoHelp('capture-black'); });
   }
 
   open(remoteId) {
@@ -155,6 +157,45 @@ export class SessionView {
     this.viewer.quality(store.get().quality);
     this.timer = setInterval(() => this._tick(), 1000);
     setTimeout(() => this._snapshotThumb(), 2500);
+    this._watchVideo();
+  }
+
+  /** Vigila los primeros segundos: si la imagen no llega o sale en negro, pide un arreglo y, si no basta, lo explica. */
+  async _watchVideo() {
+    const video = this.video;
+    const pc = this.viewer.s?.call?.peerConnection;
+    let asked = false;
+    for (const wait of [5000, 5000, 6000, 8000]) {
+      await new Promise((r) => setTimeout(r, wait));
+      if (this.video !== video || !this.viewer.s) return;
+      const st = await inboundVideo(pc).catch(() => null);
+      const verdict = classify(st, frameBrightness(video));
+      this.lastVideoCheck = { verdict, ...st };
+      if (verdict === 'ok') { this._videoHelp(null); return; }
+      if (!asked && verdict !== 'nodata') { asked = true; this.viewer.requestFix(verdict); continue; }
+      this._videoHelp(verdict, st);
+    }
+  }
+
+  /** Mensaje sobre la imagen cuando no se ve nada (null = quitarlo). */
+  _videoHelp(kind, st = this.lastVideoCheck) {
+    this.helpEl?.remove();
+    this.helpEl = null;
+    if (!kind || !this.stage) return;
+    const detail = st ? `${st.codec || '—'} · ${st.width || 0}×${st.height || 0} · ${formatBytes(st.bytes || 0)} · ${st.decoded || 0} fr${st.decoder ? ` · ${st.decoder}` : ''}` : '';
+    this.helpEl = h(`<div class="video-help glass" role="alert">
+      <b>${icon('info', 18)} ${t(`vhelp.${kind}`)}</b>
+      <p>${t(`vhelp.${kind}.d`)}</p>
+      ${detail ? `<small>${esc(detail)}</small>` : ''}
+      <div class="modal-actions"><button class="btn btn-ghost btn-sm" data-wait>${t('vhelp.wait')}</button><button class="btn btn-primary btn-sm" data-retry>${t('vhelp.retry')}</button></div>
+    </div>`);
+    this.helpEl.querySelector('[data-wait]').addEventListener('click', () => { this.helpEl?.remove(); this.helpEl = null; });
+    this.helpEl.querySelector('[data-retry]').addEventListener('click', () => {
+      this.helpEl?.remove(); this.helpEl = null;
+      this.viewer.requestFix('retry');
+      this._watchVideo();
+    });
+    this.stage.append(this.helpEl);
   }
 
   _tick() {
@@ -849,7 +890,7 @@ export class SessionView {
     this._closeDrawer();
     this.root.querySelectorAll('.menu').forEach((m) => m.remove());
     this.root.innerHTML = '';
-    Object.assign(this, { video: null, bar: null, hud: null, drawer: null, keysBar: null, palette: null, code: null, onKey: null, rec: null });
+    Object.assign(this, { helpEl: null, video: null, bar: null, hud: null, drawer: null, keysBar: null, palette: null, code: null, onKey: null, rec: null });
     // Clonamos para soltar todos los listeners del contenedor.
     const fresh = this.root.cloneNode(false);
     this.root.replaceWith(fresh);

@@ -110,25 +110,22 @@ export class Signal extends Emitter {
   }
 }
 
-/** Ajusta bitrate / fps / resolución del vídeo saliente. */
-export const QUALITY = {
-  speed: { maxBitrate: 1_500_000, maxFramerate: 30, scale: 1.5, hint: 'motion' },
-  balanced: { maxBitrate: 4_000_000, maxFramerate: 30, scale: 1, hint: 'detail' },
-  quality: { maxBitrate: 12_000_000, maxFramerate: 60, scale: 1, hint: 'detail' },
-  auto: { maxBitrate: 8_000_000, maxFramerate: 60, scale: 1, hint: 'detail' },
-};
+import { QUALITY, SAFE_QUALITY, scaleFor } from './quality.js';
 
-export async function applyQuality(pc, preset) {
-  const q = QUALITY[preset] || QUALITY.balanced;
+export { QUALITY, SAFE_QUALITY, scaleFor };
+
+export async function applyQuality(pc, preset, { safe = false, viewerEdge = 0 } = {}) {
+  const q = safe ? SAFE_QUALITY : QUALITY[preset] || QUALITY.balanced;
   for (const sender of pc?.getSenders?.() || []) {
     if (sender.track?.kind !== 'video') continue;
     try { sender.track.contentHint = q.hint; } catch { /* opcional */ }
+    const { width, height } = sender.track.getSettings?.() || {};
     const params = sender.getParameters();
     if (!params.encodings?.length) params.encodings = [{}];
     params.encodings[0].maxBitrate = q.maxBitrate;
     params.encodings[0].maxFramerate = q.maxFramerate;
-    params.encodings[0].scaleResolutionDownBy = q.scale;
-    params.degradationPreference = q.hint === 'motion' ? 'maintain-framerate' : 'maintain-resolution';
+    params.encodings[0].scaleResolutionDownBy = scaleFor(width, height, q, viewerEdge);
+    params.degradationPreference = q.degrade;
     try { await sender.setParameters(params); } catch (e) { console.warn('setParameters', e); }
   }
 }

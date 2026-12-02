@@ -131,6 +131,9 @@ export const platform = {
     else if (isAndroidApp && canBeControlled) AstroNative.input(msg).catch(() => { canBeControlled = false; });
   },
   /** En Android el modo de calidad cambia también la resolución y las imágenes por segundo de la captura. */
+  /** Modo de captura compatible (escritorio): sin GPU y con el capturador clásico. Reinicia la app. */
+  async captureCompat() { return isElectron ? !!(await native.captureCompat?.()) : false; },
+  setCaptureCompat(on) { if (isElectron) native.setCaptureCompat?.(on); },
   setCaptureQuality(preset) { if (isAndroidApp) AstroNative.setCaptureOptions(ANDROID_QUALITY[preset] || ANDROID_QUALITY.balanced).catch(() => {}); },
   openControlSettings() { if (isAndroidApp) AstroNative.openControlSettings().catch(() => {}); },
   setControlScreen(screenId) { if (isElectron) native.setControlScreen(screenId); },

@@ -1,7 +1,8 @@
 // Lado anfitrión: alguien quiere ver/controlar ESTE dispositivo.
 import { Emitter, astroIdOf, applyQuality } from './net.js';
+import { isTrackBlack } from './videocheck.js';
 import { randomB64, proof, safeEqual, moonCode } from './crypto.js';
-import { platform, canHost, canBeControlled, osName, refreshControl } from './platform.js';
+import { platform, canHost, canBeControlled, osName, refreshControl, isAndroidApp } from './platform.js';
 import { FileChannel } from './files.js';
 import { store } from './store.js';
 import { handleWakeRelay } from './wake.js';
@@ -157,9 +158,10 @@ export class HostController extends Emitter {
     s.call.on('close', () => { if (this.session === s) this.end('media-closed'); });
     s.call.on('error', () => { if (this.session === s) this.end('media-error'); });
     // Ajustes de calidad en cuanto el emisor esté listo.
-    const tryQuality = () => applyQuality(s.call.peerConnection, s.quality);
+    const tryQuality = () => applyQuality(s.call.peerConnection, s.quality, { safe: !!s.safe, viewerEdge: s.viewerEdge });
     setTimeout(tryQuality, 800);
     stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (this.session === s) this.end('capture-ended'); });
+    this._checkCapture(s);
 
     if (store.get().keepAwake) platform.keepAwake(true);
     this._startClipboardWatch(s);
@@ -198,14 +200,27 @@ export class HostController extends Emitter {
         break;
       case 'quality':
         s.quality = QUALITY_KEYS.has(msg.preset) ? msg.preset : 'balanced';
-        applyQuality(s.call?.peerConnection, s.quality);
+        s.safe = false;
+        applyQuality(s.call?.peerConnection, s.quality, { viewerEdge: s.viewerEdge });
         platform.setCaptureQuality(s.quality);
         break;
       case 'screen':
         this._switchScreen(s, msg.id);
         break;
       case 'info':
+        if (msg.display && Number(msg.display.w) > 0 && Number(msg.display.h) > 0) {
+          s.viewerEdge = Math.min(7680, Math.max(Number(msg.display.w), Number(msg.display.h)));
+          applyQuality(s.call?.peerConnection, s.quality, { safe: !!s.safe, viewerEdge: s.viewerEdge });
+        }
         if (Array.isArray(msg.printers)) s.remotePrinters = msg.printers.filter((x) => x && typeof x.name === 'string').slice(0, 30).map(({ name, label, isDefault }) => ({ name: String(name).slice(0, 200), label: String(label || name).slice(0, 200), isDefault: !!isDefault }));
+        break;
+      case 'media-fix':
+        // Quien mira no consigue ver la imagen: imagen más ligera y, si se puede, otro códec.
+        if (!s.call?.peerConnection || s.fixes >= 3) break;
+        s.fixes = (s.fixes || 0) + 1;
+        s.safe = true;
+        if (s.captureBlack) { this._send(s.conn, { t: 'warn', reason: 'capture-black' }); break; }
+        applyQuality(s.call.peerConnection, s.quality, { safe: true, viewerEdge: s.viewerEdge }).then(() => switchCodec(s.call.peerConnection));
         break;
       case 'bye':
         this.end('remote-bye');
@@ -215,8 +230,25 @@ export class HostController extends Emitter {
     }
   }
 
-  async _switchScreen(s, id) {
-    if (!s.screens.some((x) => x.id === id) || id === s.screenId) return;
+  /** Si la captura del sistema sale en negro, se repite una vez; si sigue igual, se avisa a los dos lados. */
+  async _checkCapture(s, retried = false) {
+    if (isAndroidApp) return; // en Android una app protegida sale en negro a propósito
+    await new Promise((r) => setTimeout(r, 1500));
+    if (this.session !== s) return;
+    const black = await isTrackBlack(s.stream?.getVideoTracks()[0]).catch(() => false);
+    if (!black || this.session !== s) return;
+    if (!retried) {
+      await this._switchScreen(s, s.screenId, { force: true });
+      this._checkCapture(s, true);
+      return;
+    }
+    s.captureBlack = true;
+    this._send(s.conn, { t: 'warn', reason: 'capture-black' });
+    this.emit('capture-black', s);
+  }
+
+  async _switchScreen(s, id, { force = false } = {}) {
+    if (!s.screens.some((x) => x.id === id) || (id === s.screenId && !force)) return;
     try {
       const fresh = await platform.captureScreen({ screenId: id, audio: !!s.perms.audio });
       const track = fresh.getVideoTracks()[0];
@@ -228,7 +260,7 @@ export class HostController extends Emitter {
       platform.setControlScreen(id);
       track.addEventListener('ended', () => { if (this.session === s && s.screenId === id) this.end('capture-ended'); });
       this._send(s.conn, { t: 'screen', id });
-      applyQuality(s.call.peerConnection, s.quality);
+      applyQuality(s.call.peerConnection, s.quality, { safe: !!s.safe, viewerEdge: s.viewerEdge });
     } catch (e) { console.warn('cambio de pantalla', e); }
   }
 
@@ -307,3 +339,23 @@ export class HostController extends Emitter {
 }
 
 const QUALITY_KEYS = new Set(['auto', 'speed', 'balanced', 'quality']);
+
+/** Cambia el vídeo saliente a otro códec ya negociado (p. ej. de VP8 a H.264) sin renegociar. */
+async function switchCodec(pc) {
+  const sender = pc?.getSenders?.().find((x) => x.track?.kind === 'video');
+  if (!sender) return false;
+  try {
+    const params = sender.getParameters();
+    const usable = (params.codecs || []).filter((c) => /^video\/(vp8|vp9|h264|av1)$/i.test(c.mimeType));
+    if (usable.length < 2 || !params.encodings?.length) return false;
+    const current = params.encodings[0].codec?.mimeType || usable[0].mimeType;
+    const next = usable.find((c) => c.mimeType.toLowerCase() !== current.toLowerCase());
+    if (!next) return false;
+    params.encodings[0].codec = next;
+    await sender.setParameters(params);
+    return true;
+  } catch (e) {
+    console.warn('cambio de códec', e);
+    return false;
+  }
+}

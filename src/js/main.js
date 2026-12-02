@@ -209,6 +209,7 @@ class App {
     });
     host.on('print', (item) => receivePrintJob(item, host.session?.name || '', { auto: true }));
     host.on('error', (e) => { if (e === 'media') toast(t('conn.media'), 'err'); });
+    host.on('capture-black', () => this._captureBlackHelp());
     if ('Notification' in window && !isElectron && Notification.permission === 'default') {
       document.addEventListener('click', () => Notification.requestPermission().catch(() => {}), { once: true });
     }
@@ -254,6 +255,23 @@ class App {
       m.el.querySelectorAll('[data-perm]').forEach((c) => { chosen[c.dataset.perm] = c.checked; });
       await this.host.accept(req, chosen);
       m.close('accepted');
+    });
+  }
+
+  /** La captura de pantalla de este equipo sale en negro: ofrecer el modo compatible (reinicia AstroDeck). */
+  async _captureBlackHelp() {
+    if (this.blackModal) return;
+    const compat = await platform.captureCompat();
+    const canFix = isElectron && !compat;
+    this.blackModal = modal(`
+      <button class="icon-btn close-x" data-close>${icon('x', 20)}</button>
+      <h3>${icon('monitor', 22)} ${t('vhelp.hostTitle')}</h3>
+      <p>${t(canFix ? 'vhelp.hostText' : 'vhelp.hostTextNoFix')}</p>
+      <div class="modal-actions"><button class="btn btn-ghost" data-close>${t('common.close')}</button>${canFix ? `<button class="btn btn-primary" data-fix>${icon('refresh', 18)} ${t('vhelp.hostFix')}</button>` : ''}</div>`,
+    { onClose: () => { this.blackModal = null; } });
+    this.blackModal.el.querySelector('[data-fix]')?.addEventListener('click', () => {
+      this.host.end?.('compat-restart');
+      platform.setCaptureCompat(true);
     });
   }
 

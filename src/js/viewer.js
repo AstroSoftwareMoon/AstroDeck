@@ -107,6 +107,10 @@ export class ViewerController extends Emitter {
         }
         this._openFiles(s);
         // Le contamos al anfitrión qué impresoras tenemos (para que pueda mandarnos algo a imprimir).
+        // Tamaño real de esta pantalla: el otro equipo no mandará más píxeles de los que se pueden ver aquí.
+        const dpr = window.devicePixelRatio || 1;
+        const display = { w: Math.round(screen.width * dpr), h: Math.round(screen.height * dpr) };
+        this._send({ t: 'info', display });
         platform.printers().then((list) => this._send({ t: 'info', printers: (list || []).slice(0, 30) })).catch(() => {});
         this.emit('state', s);
         break;
@@ -120,6 +124,9 @@ export class ViewerController extends Emitter {
       case 'screen':
         s.screen = msg.id;
         this.emit('screen', msg.id);
+        break;
+      case 'warn':
+        if (msg.reason === 'capture-black') this.emit('warn', 'capture-black');
         break;
       case 'chat':
         if (typeof msg.text === 'string') {
@@ -195,6 +202,8 @@ export class ViewerController extends Emitter {
   draw(msg) { if (this.s?.state === 'live' && this.s.perms.draw) this._send({ t: 'draw', ...msg }); }
   quality(preset) { this._send({ t: 'quality', preset }); }
   switchScreen(id) { this._send({ t: 'screen', id }); }
+  /** No se ve la imagen: pide al otro equipo una imagen más ligera / otro códec. */
+  requestFix(why) { if (this.s?.state === 'live') this._send({ t: 'media-fix', why: String(why).slice(0, 20) }); }
   sendClipboard(text) { if (this.s?.perms.clipboard) this._send({ t: 'clip', text }); }
   requestClipboard() { if (this.s?.perms.clipboard) this._send({ t: 'clip-request' }); }
 

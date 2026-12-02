@@ -109,7 +109,7 @@ Verifica las descargas con [`SHA256SUMS.txt`](https://github.com/AstroSoftwareMo
 - **macOS:** la app aún no está firmada por Apple. Clic derecho → *Abrir* (o `xattr -cr /Applications/AstroDeck.app`). Después concede **Grabación de pantalla** y **Accesibilidad** desde *Ajustes → Sistema* de AstroDeck.
 - **Windows:** si aparece *«Windows protegió su PC»*, pulsa *Más información → Ejecutar de todas formas*.
 - **Linux:** `chmod +x AstroDeck-*.AppImage` y ábrelo. En **X11** el control funciona directamente; en **Wayland** (GNOME, KDE…) el sistema te pedirá una vez permiso para *control remoto* mediante el portal de escritorio y lo recordará.
-- **Android:** activa *Instalar apps de origen desconocido* para tu navegador o gestor de archivos. Para que te puedan controlar el móvil, activa *AstroDeck · control remoto* en *Ajustes → Accesibilidad* (la app te lleva allí).
+- **Android:** activa *Instalar apps de origen desconocido* para tu navegador o gestor de archivos. Si Chrome avisa de que el archivo puede ser dañino, pulsa *Descargar de todos modos*. Si **Play Protect** lo bloquea (AstroDeck no está en Google Play y usa el servicio de accesibilidad para el control remoto), pulsa *Más detalles → Instalar de todas formas*; si no aparece, desactiva un momento *Play Store → tu foto → Play Protect → ⚙️ → Analizar apps con Play Protect*, instala y vuelve a activarlo. Para que te puedan controlar el móvil, activa *AstroDeck · control remoto* en *Ajustes → Accesibilidad* (la app te lleva allí).
 </details>
 
 ## 🧭 Cómo se usa

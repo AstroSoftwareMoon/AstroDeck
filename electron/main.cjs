@@ -29,6 +29,14 @@ let toldAboutTray = false;
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 // Wayland: captura de pantalla por PipeWire (a través del portal del sistema).
 if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
+// Modo de captura compatible: en algunos PC (sobre todo portátiles con dos tarjetas gráficas) la captura
+// de pantalla sale en negro. Sin aceleración por GPU y con el capturador clásico de Windows sí funciona.
+const COMPAT_FLAG = path.join(app.getPath('userData'), 'capture-compat');
+const captureCompat = fs.existsSync(COMPAT_FLAG);
+if (captureCompat) {
+  app.disableHardwareAcceleration();
+  if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features', 'AllowWgcScreenCapturer,AllowWgcWindowCapturer');
+}
 
 app.setAppUserModelId('com.astrosoftwaremoon.astrodeck');
 if (process.defaultApp) app.setAsDefaultProtocolClient('astrodeck', process.execPath, [path.resolve(process.argv[1] || '.')]);
@@ -304,6 +312,14 @@ function wireIpc() {
   ipcMain.on('update-download', () => updater.download());
   ipcMain.on('update-install', () => updater.install(() => { quitting = true; input.releaseAll(); }));
   ipcMain.on('update-auto', (_e, on) => updater.setAuto(on));
+  ipcMain.handle('capture-compat-get', () => captureCompat);
+  ipcMain.on('capture-compat-set', (_e, on) => {
+    try { if (on) fs.writeFileSync(COMPAT_FLAG, '1'); else fs.rmSync(COMPAT_FLAG, { force: true }); } catch { /* sin permiso de escritura */ }
+    quitting = true;
+    input.releaseAll();
+    app.relaunch();
+    app.exit(0);
+  });
   ipcMain.handle('autostart-get', () => app.getLoginItemSettings().openAtLogin);
   ipcMain.on('autostart-set', (_e, on) => app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: true, args: ['--hidden'] }));
 }
