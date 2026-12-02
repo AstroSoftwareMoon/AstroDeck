@@ -130,6 +130,7 @@ jobs:
           # Suma también lo que ya estaba subido al Release, para que SHA256SUMS.txt lo cubra todo.
           mkdir -p prev && gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir prev --skip-existing || true
           rm -f prev/SHA256SUMS.txt
+          shopt -s nullglob
           for f in prev/*; do [ -e "out/$(basename "$f")" ] || cp "$f" out/; done
           cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Subir archivos
